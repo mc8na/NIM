@@ -6,6 +6,11 @@ export const ROW_SIZES = BOARD_PRESETS.classic;
 export const MAX_ROWS = 8;
 export const MAX_STICKS = 12;
 
+function newGameId() {
+  return globalThis.crypto?.randomUUID?.() ??
+    `game-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
 export function validRowSizes(rows) {
   return Array.isArray(rows) && rows.length >= 1 && rows.length <= MAX_ROWS &&
     Array.from(rows).every(n => Number.isInteger(n) && n >= 1 && n <= MAX_STICKS);
@@ -32,14 +37,16 @@ export function newGame(
     throw new Error('Invalid game settings');
   }
   return {
-    version: 5, mode, difficulty, learningMode, rule, initialRows: [...rowSizes], rows: [...rowSizes],
-    turn: first, selectedRow: null, selectedCount: 0,
+    version: 6, id: newGameId(), mode, difficulty, learningMode, rule,
+    initialRows: [...rowSizes], rows: [...rowSizes],
+    initialTurn: first, turn: first, selectedRow: null, selectedCount: 0,
     phase: 'playing', winner: null, history: [], historyComplete: true
   };
 }
 
 export function validGame(game) {
-  if (!game || typeof game !== 'object' || game.version !== 5 ||
+  if (!game || typeof game !== 'object' || game.version !== 6 ||
+      typeof game.id !== 'string' || game.id.length === 0 ||
       !['one', 'two'].includes(game.mode) ||
       (game.mode === 'one' ? !['easy', 'medium', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
       typeof game.learningMode !== 'boolean' ||
@@ -48,6 +55,7 @@ export function validGame(game) {
       !Array.isArray(game.rows) || game.rows.length !== game.initialRows.length ||
       !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||
       !['playing', 'finished'].includes(game.phase) ||
+      !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.initialTurn) ||
       !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.turn) ||
       !Array.isArray(game.history) ||
       typeof game.historyComplete !== 'boolean' ||

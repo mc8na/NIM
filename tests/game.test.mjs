@@ -6,6 +6,7 @@ import {
 } from '../web/game.mjs';
 import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove, getHint } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
+import { emptyScores, loadScores, saveScores, recordResult, undoResult } from '../web/scores.mjs';
 
 function randomSequence(...values) {
   let index = 0;
@@ -293,15 +294,38 @@ test('saved classic games migrate and custom layouts survive save and restore', 
   const original = selectStick(newGame('one', 'hard'), 3, 6);
   const { initialRows, ...oldGame } = original;
   store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1 }));
-  assert.deepEqual(loadGame(store), {
-    ...original, version: 5, historyComplete: false, learningMode: false, rule: 'last-loses'
+  const migrated = loadGame(store);
+  const { id: migratedId, ...migratedState } = migrated;
+  const { id: originalId, ...originalState } = original;
+  assert.match(migratedId, /^legacy-/);
+  assert.notEqual(migratedId, originalId);
+  assert.deepEqual(migratedState, {
+    ...originalState, version: 6, historyComplete: false, learningMode: false, rule: 'last-loses'
   });
   store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1, rows: [1, 3, 5, 8] }));
   assert.throws(() => loadGame(store), /invalid state/);
   const custom = applyMove(newGame('one', 'hard', 'cpu', [12, 2, 1, 3, 5]), 4, 3);
   saveGame(store, custom);
   assert.deepEqual(loadGame(store), custom);
-  assert.equal(loadGame(store).version, 5);
+  assert.equal(loadGame(store).version, 6);
+});
+
+test('scores are stored by mode, credited once, and reversible after undo', () => {
+  const store = storage();
+  let scores = emptyScores();
+  const local = applyMove(newGame('two', null, 'player1', [1]), 0, 1);
+  scores = recordResult(scores, local);
+  assert.deepEqual(scores.two, { player1: 0, player2: 1 });
+  assert.equal(recordResult(scores, local), scores);
+  scores = undoResult(scores, local);
+  assert.deepEqual(scores.two, { player1: 0, player2: 0 });
+  const cpu = applyMove(newGame('one', 'easy', 'player1', [1]), 0, 1);
+  scores = recordResult(scores, cpu);
+  assert.deepEqual(scores.one, { player1: 0, cpu: 1 });
+  saveScores(store, scores);
+  assert.deepEqual(loadScores(store), scores);
+  store.setItem('nim-scores-v1', JSON.stringify({ ...scores, one: { player1: -1, cpu: 0 } }));
+  assert.throws(() => loadScores(store), /invalid data/);
 });
 
 test('saved games restore selections and CPU turns; invalid or unavailable storage is reported', () => {

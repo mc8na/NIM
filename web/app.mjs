@@ -4,6 +4,7 @@ import {
 } from './game.mjs';
 import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
+import { emptyScores, loadScores, saveScores, recordResult, undoResult } from './scores.mjs';
 
 const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
 const board = document.querySelector('#board');
@@ -21,6 +22,9 @@ const undoButton = document.querySelector('#undo');
 const hintButton = document.querySelector('#hint');
 const hintOutput = document.querySelector('#hint-output');
 const learningModeToggle = document.querySelector('#learning-mode');
+const onePlayerScore = document.querySelector('#score-one');
+const twoPlayerScore = document.querySelector('#score-two');
+const resultScore = document.querySelector('#result-score');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
@@ -32,6 +36,7 @@ let rowSizes = [...ROW_SIZES];
 let boardPreset = 'classic';
 let learningMode = false;
 let rule = 'last-loses';
+let scores = emptyScores();
 let cpuTimer = null;
 
 function showWarning(message, error) {
@@ -76,6 +81,44 @@ function boardDescription(preset, sizes) {
 
 function ruleDescription(value) {
   return value === 'last-wins' ? 'Last stick wins' : 'Last stick loses';
+}
+
+function renderScores() {
+  onePlayerScore.textContent = `Player 1 ${scores.one.player1} - CPU ${scores.one.cpu}`;
+  twoPlayerScore.textContent = `Player 1 ${scores.two.player1} - Player 2 ${scores.two.player2}`;
+  resultScore.textContent = game
+    ? game.mode === 'one'
+      ? `Score: Player 1 ${scores.one.player1} - CPU ${scores.one.cpu}`
+      : `Score: Player 1 ${scores.two.player1} - Player 2 ${scores.two.player2}`
+    : '';
+}
+
+function recordFinishedResult() {
+  if (!game || game.phase !== 'finished') return true;
+  const next = recordResult(scores, game);
+  if (next === scores) return true;
+  try {
+    saveScores(window.localStorage, next);
+    scores = next;
+    return true;
+  } catch (error) {
+    showWarning('This win could not be added to the score. It may be counted after the page is refreshed.', error);
+    return false;
+  }
+}
+
+function undoFinishedResult() {
+  if (!game || game.phase !== 'finished') return true;
+  const next = undoResult(scores, game);
+  if (next === scores) return true;
+  try {
+    saveScores(window.localStorage, next);
+    scores = next;
+    return true;
+  } catch (error) {
+    showWarning('The score could not be updated, so this finished move was not undone.', error);
+    return false;
+  }
 }
 
 function undoMoveCount() {
@@ -142,6 +185,7 @@ function scheduleCpu() {
     game = applyMove(game, move.row, move.count);
     save();
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
+    recordFinishedResult();
     render();
     announceMove('cpu', move.row, move.count);
   }, 2000);
@@ -149,6 +193,7 @@ function scheduleCpu() {
 
 function render() {
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
+  renderScores();
   selectedBoardLabel.textContent = boardDescription(boardPreset, rowSizes);
   renderMoveHistory();
   if (renderedScreen !== null && renderedScreen !== screen) {
@@ -302,6 +347,7 @@ confirm.addEventListener('click', () => {
   game = next;
   save();
   screen = game.phase === 'finished' ? 'result' : 'board-screen';
+  recordFinishedResult();
   render();
   if (hadFocus && screen === 'board-screen') document.getElementById(screen).focus({ preventScroll: true });
   announceMove(player, row, count);
@@ -313,7 +359,7 @@ document.addEventListener('click', event => {
   if (!action) return;
   if (action === 'undo') {
     const count = undoMoveCount();
-    if (count === 0) return;
+    if (count === 0 || !undoFinishedResult()) return;
     cancelCpu();
     hintOutput.textContent = '';
     game = undoMoves(game, count);
@@ -331,6 +377,19 @@ document.addEventListener('click', event => {
     hintOutput.textContent =
       `Try taking ${hint.count} ${hint.count === 1 ? 'stick' : 'sticks'} from row ${hint.row + 1}. ${hint.explanation}`;
     render();
+    return;
+  }
+  if (action === 'reset-scores') {
+    if (!window.confirm('Reset all local win statistics?')) return;
+    const next = emptyScores();
+    try {
+      saveScores(window.localStorage, next);
+      scores = next;
+      feedback.textContent = 'All scores were reset.';
+      render();
+    } catch (error) {
+      showWarning('The scores could not be reset.', error);
+    }
     return;
   }
   if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
@@ -356,12 +415,13 @@ document.addEventListener('click', event => {
   } else if (action === 'first' || action === 'second') {
     return start('one', action === 'first' ? 'player1' : 'cpu');
   } else if (action === 'new') {
-    if (game.mode === 'two') return start('two');
-    cancelCpu();
-    game = null;
-    clearSaved();
-    feedback.textContent = '';
-    screen = 'order';
+    recordFinishedResult();
+    const mode = game.mode;
+    const first = game.initialTurn;
+    if (mode === 'one') difficulty = game.difficulty;
+    learningMode = game.learningMode;
+    rule = game.rule;
+    return start(mode, first);
   }
   render();
 });
@@ -384,6 +444,12 @@ try {
 } catch (error) {
   showWarning('The saved game could not be restored. Start a new game to continue; browser storage may be unavailable.', error);
 }
+try {
+  scores = loadScores(window.localStorage);
+} catch (error) {
+  showWarning('The saved scores could not be restored. New scores may not persist until browser storage is available.', error);
+}
+recordFinishedResult();
 render();
 if (game) {
   feedback.textContent = gameStatus();

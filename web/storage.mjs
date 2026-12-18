@@ -2,6 +2,14 @@ import { ROW_SIZES, validGame } from './game.mjs';
 
 export const STORAGE_KEY = 'nim-game-v1';
 
+function legacyGameId(saved) {
+  let hash = 0;
+  for (const character of saved) {
+    hash = (Math.imul(hash, 31) + character.charCodeAt(0)) >>> 0;
+  }
+  return `legacy-${hash.toString(36)}`;
+}
+
 export function loadGame(storage) {
   const saved = storage.getItem(STORAGE_KEY);
   if (saved === null) return null;
@@ -22,6 +30,15 @@ export function loadGame(storage) {
   }
   if (game && game.version === 4) {
     game = { ...game, version: 5, rule: 'last-loses' };
+  }
+  if (game && game.version === 5) {
+    const initialTurn = game.history?.[0]?.player ?? game.turn;
+    game = {
+      ...game,
+      version: 6,
+      id: legacyGameId(saved),
+      initialTurn
+    };
   }
   if (!validGame(game)) throw new Error('The saved game contains invalid state.');
   return game;

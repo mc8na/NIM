@@ -39,6 +39,12 @@
       <button type="button" data-action="one">1 Player</button>
       <button type="button" data-action="two">2 Player</button>
       <button type="button" data-action="board-settings">Board settings</button>
+      <section class="scoreboard" aria-label="Scores">
+        <h2>Scores</h2>
+        <p><strong>1 Player:</strong> <span id="score-one"></span></p>
+        <p><strong>2 Player:</strong> <span id="score-two"></span></p>
+        <button class="small-button" type="button" data-action="reset-scores">Reset statistics</button>
+      </section>
     </section>
 
     <section id="instructions" class="screen" aria-label="Gameplay instructions" tabindex="-1" hidden>
@@ -102,7 +108,8 @@
     <section id="result" class="screen" aria-label="Game over" tabindex="-1" hidden>
       <h2 id="winner"></h2>
       <p id="result-rule-label" class="rule-label"></p>
-      <button type="button" data-action="new">New game</button>
+      <p id="result-score" class="result-score"></p>
+      <button type="button" data-action="new">Rematch</button>
       <button type="button" data-action="menu">Main menu</button>
     </section>
 

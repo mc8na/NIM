@@ -106,6 +106,33 @@ test('last-stick-wins changes the result and remains clearly displayed', async (
   await expect(page.locator('input[name="game-rule"][value="last-wins"]')).toBeChecked();
 });
 
+test('scores persist, avoid duplicate credits, support rematches, and reset', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByRole('button', { name: 'Save board' }).click();
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#result-score')).toHaveText('Score: Player 1 0 - Player 2 1');
+  await page.reload();
+  await expect(page.locator('#result-score')).toHaveText('Score: Player 1 0 - Player 2 1');
+  await page.getByRole('button', { name: 'Rematch' }).click();
+  await expect(page.getByRole('button', { name: 'Row 1, stick 1' })).toBeVisible();
+  await expect(page.locator('#turn')).toHaveText('Player 1');
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#result-score')).toHaveText('Score: Player 1 0 - Player 2 2');
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await expect(page.locator('#score-two')).toHaveText('Player 1 0 - Player 2 2');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Reset statistics' }).click();
+  await page.reload();
+  await expect(page.locator('#score-two')).toHaveText('Player 1 0 - Player 2 0');
+});
+
 test('local move history survives refresh and can undo one move', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
@@ -145,8 +172,10 @@ test('undo restores a human move and the following CPU response as a pair', asyn
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await page.clock.fastForward(2000);
   await expect(page.getByRole('heading', { name: 'Player 1 wins!' })).toBeVisible();
+  await expect(page.locator('#result-score')).toHaveText('Score: Player 1 1 - CPU 0');
   await page.getByRole('button', { name: 'Undo move' }).click();
   await expect(page.locator('#turn')).toHaveText('Player 1');
+  await expect(page.locator('#score-one')).toHaveText('Player 1 0 - CPU 0');
   await expect(page.getByRole('status')).toContainText('Undid the last player and CPU moves.');
   await expect(page.getByRole('button', { name: 'Undo move' })).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Row 1', exact: true }).locator('button.removed'))
@@ -315,7 +344,7 @@ test('legacy saved games restore and upgrade after a move', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Row 4, stick 6' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await expect(page.locator('#turn')).toHaveText('Player 1');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).version)).toBe(5);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).version)).toBe(6);
 });
 
 test('storage failures are reported without preventing play', async ({ page }) => {

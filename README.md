@@ -29,6 +29,9 @@ undoing before a pending CPU response is made only restores the human move.
 Enable **Learning mode** to show a hint control during human turns. A hint
 suggests one legal move and explains the strategy without changing the board;
 the mode and current game are restored together after a refresh.
+Wins are tracked locally in separate one-player and two-player scoreboards.
+Use **Rematch** to reuse the completed game's settings, or **Reset statistics**
+on the main menu to clear both scoreboards.
 
 ## Run locally
 
