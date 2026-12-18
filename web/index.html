@@ -24,6 +24,17 @@
 
     <section id="menu" class="screen" aria-label="Main menu" tabindex="-1">
       <p class="selected-board">Selected board: <strong id="selected-board-label"></strong></p>
+      <fieldset class="rule-settings">
+        <legend>Game rule</legend>
+        <label>
+          <input type="radio" name="game-rule" value="last-loses">
+          Last stick loses
+        </label>
+        <label>
+          <input type="radio" name="game-rule" value="last-wins">
+          Last stick wins
+        </label>
+      </fieldset>
       <button type="button" data-action="instructions">Gameplay</button>
       <button type="button" data-action="one">1 Player</button>
       <button type="button" data-action="two">2 Player</button>
@@ -31,7 +42,7 @@
     </section>
 
     <section id="instructions" class="screen" aria-label="Gameplay instructions" tabindex="-1" hidden>
-      <p>On your turn select, from right to left, one or more sticks from a single row. Then press the arrow button to remove the selected sticks from the board and pass control to your opponent. Whoever removes the last stick from the board loses!</p>
+      <p>On your turn select, from right to left, one or more sticks from a single row. Then press the arrow button to remove the selected sticks from the board and pass control to your opponent. Before a game, choose whether the player who removes the last stick wins or loses.</p>
       <button type="button" data-action="menu">Back</button>
     </section>
 
@@ -81,6 +92,7 @@
     <section id="board-screen" class="screen board-screen" aria-label="Game board" tabindex="-1" hidden>
       <h2 id="turn"></h2>
       <p id="game-board-label" class="board-label"></p>
+      <p id="game-rule-label" class="rule-label"></p>
       <button type="button" class="small-button" data-action="quit">Quit game</button>
       <p id="board-help" class="visually-hidden">Select sticks from right to left in one row. Select the leftmost selected stick again to deselect it. Use Tab to move between controls and Space or Enter to select. Press the arrow to end your turn.</p>
       <div id="board" class="board" role="group" aria-label="Sticks" aria-describedby="board-help"></div>
@@ -89,6 +101,7 @@
 
     <section id="result" class="screen" aria-label="Game over" tabindex="-1" hidden>
       <h2 id="winner"></h2>
+      <p id="result-rule-label" class="rule-label"></p>
       <button type="button" data-action="new">New game</button>
       <button type="button" data-action="menu">Main menu</button>
     </section>

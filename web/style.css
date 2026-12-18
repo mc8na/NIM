@@ -106,6 +106,9 @@ button:disabled { cursor: default; }
 .learning-mode-toggle input { grid-row: 1 / span 2; }
 .learning-mode-toggle small { color: #555; }
 .selected-board { margin: -6px 0 0; font-size: 15px; }
+.rule-settings { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 16px; padding: 8px 12px; border: 1px solid #c9ced8; border-radius: 8px; }
+.rule-settings legend { padding: 0 5px; font-weight: 600; }
+.rule-settings label { cursor: pointer; }
 #board-form, #row-settings { display: grid; gap: 10px; }
 #board-form { width: min(100%, 300px); }
 #board-form label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -118,6 +121,7 @@ button:disabled { cursor: default; }
 .board-presets span { display: grid; }
 .board-presets small { color: #555; }
 .board-label { margin: -8px 0 0; color: #555; font-size: 14px; }
+.rule-label { margin: -12px 0 0; color: #444; font-size: 14px; font-weight: 600; }
 .game-tools { margin-top: 18px; padding-top: 16px; border-top: 1px solid #d9dde5; }
 .game-tools h2 { margin-top: 8px; font-size: 18px; }
 .game-tools .small-button { margin: 0; }

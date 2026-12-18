@@ -3,8 +3,10 @@
 A browser version of the original iOS Nim game. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 sticks from right to left in one row, then press the arrow. Whoever takes the
-last stick loses. Hard mode chooses randomly among all winning moves when one
-is available; otherwise it makes a random legal move.
+last stick loses by default; the main menu also offers a last-stick-wins
+variant. The active rule is displayed during play and in the result. Hard mode
+chooses randomly among all winning moves for the selected rule when one is
+available; otherwise it makes a random legal move.
 Medium mode chooses a winning move 67% of the time when one is available and
 otherwise makes a random legal move. Easy mode and the other CPU fallbacks
 choose a nonempty row uniformly, then choose how many sticks to remove

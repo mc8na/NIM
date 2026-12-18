@@ -18,27 +18,32 @@ export function boardPresetForRows(rows) {
   return match?.[0] ?? 'custom';
 }
 
-export function newGame(mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES, learningMode = false) {
+export function newGame(
+  mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES,
+  learningMode = false, rule = 'last-loses'
+) {
   if (!['one', 'two'].includes(mode) ||
       (mode === 'one' && !['easy', 'medium', 'hard'].includes(difficulty)) ||
       (mode === 'two' && difficulty !== null) ||
       !['player1', 'cpu'].includes(first) ||
       (mode === 'two' && first !== 'player1') || !validRowSizes(rowSizes) ||
-      typeof learningMode !== 'boolean') {
+      typeof learningMode !== 'boolean' ||
+      !['last-loses', 'last-wins'].includes(rule)) {
     throw new Error('Invalid game settings');
   }
   return {
-    version: 4, mode, difficulty, learningMode, initialRows: [...rowSizes], rows: [...rowSizes],
+    version: 5, mode, difficulty, learningMode, rule, initialRows: [...rowSizes], rows: [...rowSizes],
     turn: first, selectedRow: null, selectedCount: 0,
     phase: 'playing', winner: null, history: [], historyComplete: true
   };
 }
 
 export function validGame(game) {
-  if (!game || typeof game !== 'object' || game.version !== 4 ||
+  if (!game || typeof game !== 'object' || game.version !== 5 ||
       !['one', 'two'].includes(game.mode) ||
       (game.mode === 'one' ? !['easy', 'medium', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
       typeof game.learningMode !== 'boolean' ||
+      !['last-loses', 'last-wins'].includes(game.rule) ||
       !validRowSizes(game.initialRows) ||
       !Array.isArray(game.rows) || game.rows.length !== game.initialRows.length ||
       !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||
@@ -81,8 +86,9 @@ export function validGame(game) {
 
   const remaining = game.rows.reduce((sum, n) => sum + n, 0);
   if (game.phase === 'finished') {
-    const expectedWinner = game.turn === 'player1'
+    const otherPlayer = game.turn === 'player1'
       ? (game.mode === 'one' ? 'cpu' : 'player2') : 'player1';
+    const expectedWinner = game.rule === 'last-wins' ? game.turn : otherPlayer;
     return remaining === 0 && game.selectedRow === null &&
       game.selectedCount === 0 && game.winner === expectedWinner;
   }
@@ -121,7 +127,8 @@ export function applyMove(game, row, count) {
   return {
     ...game, rows, selectedRow: null, selectedCount: 0,
     phase: finished ? 'finished' : 'playing',
-    winner: finished ? next : null, turn: finished ? game.turn : next,
+    winner: finished ? (game.rule === 'last-wins' ? game.turn : next) : null,
+    turn: finished ? game.turn : next,
     history: [...game.history, {
       player: game.turn,
       row,

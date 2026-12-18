@@ -24,8 +24,21 @@ function validateBoard(rows) {
   if (!rows.some(n => n > 0)) throw new Error('No legal CPU move');
 }
 
-function winningMoves(rows) {
+function validateRule(rule) {
+  if (!['last-loses', 'last-wins'].includes(rule)) throw new Error('Invalid game rule');
+}
+
+function winningMoves(rows, rule) {
   const moves = [];
+  if (rule === 'last-wins') {
+    const xor = rows.reduce((total, n) => total ^ n, 0);
+    rows.forEach((n, row) => {
+      const remaining = n ^ xor;
+      if (remaining < n) moves.push({ row, count: n - remaining });
+    });
+    return moves;
+  }
+
   const largeRows = rows.filter(n => n > 1).length;
   const singleRows = rows.filter(n => n === 1);
   // With at most one large row, leave an odd number of single sticks.
@@ -33,7 +46,7 @@ function winningMoves(rows) {
     if (singleRows.length % 2 === 0) {
       rows.forEach((n, row) => { if (n === 1) moves.push({ row, count: 1 }); });
     }
-  } else if (largeRows === 1) {
+  } else if (rows.filter(n => n > 1).length === 1) {
     const row = rows.findIndex(n => n > 1);
     const remaining = singleRows.length % 2 === 0 ? 1 : 0;
     moves.push({ row, count: rows[row] - remaining });
@@ -47,25 +60,28 @@ function winningMoves(rows) {
   return moves;
 }
 
-export function hardMove(rows, random = Math.random) {
+export function hardMove(rows, random = Math.random, rule = 'last-loses') {
   validateBoard(rows);
-  const moves = winningMoves(rows);
+  validateRule(rule);
+  const moves = winningMoves(rows, rule);
   if (moves.length === 0) return randomMove(rows, random);
   return moves[randomInt(0, moves.length - 1, random)];
 }
 
-export function mediumMove(rows, random = Math.random) {
+export function mediumMove(rows, random = Math.random, rule = 'last-loses') {
   validateBoard(rows);
-  const moves = winningMoves(rows);
+  validateRule(rule);
+  const moves = winningMoves(rows, rule);
   if (moves.length > 0 && random() < MEDIUM_WIN_CHANCE) {
     return moves[randomInt(0, moves.length - 1, random)];
   }
   return randomMove(rows, random);
 }
 
-export function getHint(rows, random = Math.random) {
+export function getHint(rows, random = Math.random, rule = 'last-loses') {
   validateBoard(rows);
-  const moves = winningMoves(rows);
+  validateRule(rule);
+  const moves = winningMoves(rows, rule);
   if (moves.length === 0) {
     return {
       ...randomMove(rows, random),
@@ -75,12 +91,14 @@ export function getHint(rows, random = Math.random) {
   }
 
   const move = moves[randomInt(0, moves.length - 1, random)];
-  const largeRows = rows.filter(n => n > 1).length;
   let explanation;
-  if (largeRows === 0) {
+  if (rule === 'last-wins') {
+    explanation =
+      'This move makes the nim-sum zero, leaving the opponent without a forced winning move.';
+  } else if (rows.filter(n => n > 1).length === 0) {
     explanation =
       'Taking one stick leaves an odd number of one-stick rows, which is a winning pattern when the last stick loses.';
-  } else if (largeRows === 1) {
+  } else if (rows.filter(n => n > 1).length === 1) {
     explanation =
       'Reducing this row leaves an odd number of one-stick rows, putting the opponent in a losing endgame.';
   } else {

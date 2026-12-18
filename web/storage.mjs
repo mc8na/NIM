@@ -20,6 +20,9 @@ export function loadGame(storage) {
   if (game && game.version === 3) {
     game = { ...game, version: 4, learningMode: false };
   }
+  if (game && game.version === 4) {
+    game = { ...game, version: 5, rule: 'last-loses' };
+  }
   if (!validGame(game)) throw new Error('The saved game contains invalid state.');
   return game;
 }

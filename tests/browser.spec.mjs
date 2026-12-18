@@ -87,6 +87,25 @@ test('learning mode provides an explained hint without applying it', async ({ pa
   await expect(page.getByRole('button', { name: 'Get a hint' })).toBeVisible();
 });
 
+test('last-stick-wins changes the result and remains clearly displayed', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('radio', { name: 'Last stick wins' }).check();
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByRole('button', { name: 'Save board' }).click();
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await expect(page.locator('#game-rule-label')).toHaveText('Rule: Last stick wins');
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.getByRole('heading', { name: 'Player 1 wins!' })).toBeVisible();
+  await expect(page.locator('#result-rule-label')).toHaveText('Rule: Last stick wins');
+  await page.reload();
+  await expect(page.locator('#result-rule-label')).toHaveText('Rule: Last stick wins');
+  await expect(page.locator('input[name="game-rule"][value="last-wins"]')).toBeChecked();
+});
+
 test('local move history survives refresh and can undo one move', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
@@ -265,6 +284,7 @@ test('keyboard play provides focus, selection cues, and result feedback', async 
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: '2 Player' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Game board' })).toBeFocused();
@@ -295,7 +315,7 @@ test('legacy saved games restore and upgrade after a move', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Row 4, stick 6' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await expect(page.locator('#turn')).toHaveText('Player 1');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).version)).toBe(4);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).version)).toBe(5);
 });
 
 test('storage failures are reported without preventing play', async ({ page }) => {
