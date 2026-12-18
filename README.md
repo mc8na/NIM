@@ -12,6 +12,9 @@ board is reused for new games during the current session; a restored game
 also restores its starting board. Wider boards can be scrolled horizontally.
 Use **Back** to revisit setup screens, or **Quit game** to return to the menu.
 Quitting requires confirmation and removes the saved game.
+Selected sticks are bold and underlined as well as colored. Moves and results
+are displayed and announced to assistive technology; the game can be played
+with a keyboard.
 
 ## Run locally
 

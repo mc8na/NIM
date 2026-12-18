@@ -10,7 +10,9 @@ const rowSettings = document.querySelector('#row-settings');
 const confirm = document.querySelector('#confirm');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
+const feedback = document.querySelector('#game-feedback');
 let screen = 'menu';
+let renderedScreen = null;
 let game = null;
 let difficulty = null;
 let rowSizes = [...ROW_SIZES];
@@ -43,6 +45,18 @@ function cancelCpu() {
   cpuTimer = null;
 }
 
+function playerName(player) {
+  return player === 'cpu' ? 'CPU' : player === 'player1' ? 'Player 1' : 'Player 2';
+}
+
+function gameStatus() {
+  return game.phase === 'finished' ? `${playerName(game.winner)} wins!` : `${playerName(game.turn)}'s turn.`;
+}
+
+function announceMove(player, row, count) {
+  feedback.textContent = `${playerName(player)} removed ${count} ${count === 1 ? 'stick' : 'sticks'} from row ${row + 1}. ${gameStatus()}`;
+}
+
 function scheduleCpu() {
   cancelCpu();
   if (screen !== 'board-screen' || game.phase !== 'playing' || game.turn !== 'cpu') return;
@@ -53,16 +67,19 @@ function scheduleCpu() {
     save();
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
     render();
+    announceMove('cpu', move.row, move.count);
   }, 2000);
 }
 
 function render() {
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
+  if (renderedScreen !== null && renderedScreen !== screen) {
+    document.getElementById(screen).focus({ preventScroll: true });
+  }
+  renderedScreen = screen;
   if (!game) return;
-  document.querySelector('#turn').textContent =
-    game.turn === 'cpu' ? 'CPU' : game.turn === 'player1' ? 'Player 1' : 'Player 2';
-  document.querySelector('#winner').textContent =
-    game.winner === 'cpu' ? 'CPU wins!' : game.winner === 'player1' ? 'Player 1 wins!' : 'Player 2 wins!';
+  document.querySelector('#turn').textContent = playerName(game.turn);
+  document.querySelector('#winner').textContent = game.winner ? `${playerName(game.winner)} wins!` : '';
   for (const button of board.querySelectorAll('button')) {
     const row = Number(button.dataset.row);
     const index = Number(button.dataset.index);
@@ -83,6 +100,7 @@ function start(mode, first = 'player1') {
   screen = 'board-screen';
   save();
   render();
+  feedback.textContent = gameStatus();
   scheduleCpu();
 }
 
@@ -160,12 +178,18 @@ board.addEventListener('click', event => {
 
 confirm.addEventListener('click', () => {
   if (!game) return;
+  const player = game.turn;
+  const row = game.selectedRow;
+  const count = game.selectedCount;
+  const hadFocus = document.activeElement === confirm;
   const next = confirmSelection(game);
   if (next === game) return;
   game = next;
   save();
   screen = game.phase === 'finished' ? 'result' : 'board-screen';
   render();
+  if (hadFocus && screen === 'board-screen') document.getElementById(screen).focus({ preventScroll: true });
+  announceMove(player, row, count);
   scheduleCpu();
 });
 
@@ -178,6 +202,7 @@ document.addEventListener('click', event => {
     game = null;
     difficulty = null;
     clearSaved();
+    feedback.textContent = '';
     screen = 'menu';
   } else if (action === 'instructions') screen = 'instructions';
   else if (action === 'board-settings') {
@@ -198,6 +223,7 @@ document.addEventListener('click', event => {
     cancelCpu();
     game = null;
     clearSaved();
+    feedback.textContent = '';
     screen = 'order';
   }
   render();
@@ -219,4 +245,7 @@ try {
   showWarning('The saved game could not be restored. Start a new game to continue; browser storage may be unavailable.', error);
 }
 render();
-if (game) scheduleCpu();
+if (game) {
+  feedback.textContent = gameStatus();
+  scheduleCpu();
+}

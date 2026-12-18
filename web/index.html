@@ -15,20 +15,21 @@
       <span id="storage-message"></span>
       <button id="dismiss-warning" class="small-button" type="button">Dismiss</button>
     </div>
+    <p id="game-feedback" class="game-feedback" role="status" aria-atomic="true"></p>
 
-    <section id="menu" class="screen" aria-label="Main menu">
+    <section id="menu" class="screen" aria-label="Main menu" tabindex="-1">
       <button type="button" data-action="instructions">Gameplay</button>
       <button type="button" data-action="one">1 Player</button>
       <button type="button" data-action="two">2 Player</button>
       <button type="button" data-action="board-settings">Board settings</button>
     </section>
 
-    <section id="instructions" class="screen" aria-label="Gameplay instructions" hidden>
+    <section id="instructions" class="screen" aria-label="Gameplay instructions" tabindex="-1" hidden>
       <p>On your turn select, from right to left, one or more sticks from a single row. Then press the arrow button to remove the selected sticks from the board and pass control to your opponent. Whoever removes the last stick from the board loses!</p>
       <button type="button" data-action="menu">Back</button>
     </section>
 
-    <section id="board-settings" class="screen" aria-label="Board settings" hidden>
+    <section id="board-settings" class="screen" aria-label="Board settings" tabindex="-1" hidden>
       <h2>Board settings</h2>
       <form id="board-form">
         <label for="row-count">Number of rows</label>
@@ -39,30 +40,30 @@
       <button type="button" data-action="menu">Cancel</button>
     </section>
 
-    <section id="difficulty" class="screen" aria-label="Difficulty" hidden>
+    <section id="difficulty" class="screen" aria-label="Difficulty" tabindex="-1" hidden>
       <h2>Difficulty</h2>
       <button type="button" data-action="easy">Easy</button>
       <button type="button" data-action="hard">Hard</button>
       <button type="button" data-action="menu">Back</button>
     </section>
 
-    <section id="order" class="screen" aria-label="Choose who plays first" hidden>
+    <section id="order" class="screen" aria-label="Choose who plays first" tabindex="-1" hidden>
       <h2>Play first or second?</h2>
       <button type="button" data-action="first">First</button>
       <button type="button" data-action="second">Second</button>
       <button type="button" data-action="back-difficulty">Back</button>
     </section>
 
-    <section id="board-screen" class="screen board-screen" aria-label="Game board" hidden>
-      <h2 id="turn" aria-live="polite"></h2>
+    <section id="board-screen" class="screen board-screen" aria-label="Game board" tabindex="-1" hidden>
+      <h2 id="turn"></h2>
       <button type="button" class="small-button" data-action="quit">Quit game</button>
-      <p id="board-help" class="visually-hidden">Select sticks from right to left in one row. Select the leftmost selected stick again to deselect it. Press the arrow to end your turn.</p>
-      <div id="board" class="board" aria-describedby="board-help"></div>
+      <p id="board-help" class="visually-hidden">Select sticks from right to left in one row. Select the leftmost selected stick again to deselect it. Use Tab to move between controls and Space or Enter to select. Press the arrow to end your turn.</p>
+      <div id="board" class="board" role="group" aria-label="Sticks" aria-describedby="board-help"></div>
       <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" disabled>&gt;&gt;</button>
     </section>
 
-    <section id="result" class="screen" aria-label="Game over" hidden>
-      <h2 id="winner" aria-live="polite"></h2>
+    <section id="result" class="screen" aria-label="Game over" tabindex="-1" hidden>
+      <h2 id="winner"></h2>
       <button type="button" data-action="new">New game</button>
       <button type="button" data-action="menu">Main menu</button>
     </section>

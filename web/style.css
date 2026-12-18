@@ -49,6 +49,7 @@ h2 {
   justify-content: space-around;
   gap: 16px;
 }
+.screen:focus-visible { outline: 3px solid #426bff; outline-offset: 4px; }
 
 [hidden] { display: none !important; }
 
@@ -88,11 +89,19 @@ button:disabled { cursor: default; }
   line-height: 1;
 }
 .stick:hover:not(:disabled) { color: #141414; }
-.stick.selected, .stick.selected:hover { color: #cf2525; }
+.stick.selected, .stick.selected:hover {
+  color: #cf2525;
+  font-weight: bold;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
 .stick.removed { visibility: hidden; }
 .confirm { align-self: flex-end; color: #141414; padding: 0 12px; }
 .confirm:disabled { color: #999; }
 
+.game-feedback { margin: 0 0 12px; line-height: 1.4; }
+.game-feedback:empty { margin: 0; }
 #board-form, #row-settings { display: grid; gap: 10px; }
 #board-form { width: min(100%, 300px); }
 #board-form label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
