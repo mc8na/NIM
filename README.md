@@ -10,6 +10,8 @@ Choose **Board settings** on the main menu to set 1 to 8 rows and 1 to 12
 sticks per row. The default is the classic 1, 3, 5, 7 layout. The selected
 board is reused for new games during the current session; a restored game
 also restores its starting board. Wider boards can be scrolled horizontally.
+Use **Back** to revisit setup screens, or **Quit game** to return to the menu.
+Quitting requires confirmation and removes the saved game.
 
 ## Run locally
 

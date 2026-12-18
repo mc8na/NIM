@@ -172,7 +172,8 @@ confirm.addEventListener('click', () => {
 document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
-  if (action === 'menu') {
+  if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
+  if (action === 'menu' || action === 'quit') {
     cancelCpu();
     game = null;
     difficulty = null;
@@ -185,6 +186,7 @@ document.addEventListener('click', event => {
     screen = 'board-settings';
   }
   else if (action === 'one') screen = 'difficulty';
+  else if (action === 'back-difficulty') screen = 'difficulty';
   else if (action === 'two') return start('two');
   else if (action === 'easy' || action === 'hard') {
     difficulty = action;

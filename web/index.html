@@ -43,16 +43,19 @@
       <h2>Difficulty</h2>
       <button type="button" data-action="easy">Easy</button>
       <button type="button" data-action="hard">Hard</button>
+      <button type="button" data-action="menu">Back</button>
     </section>
 
     <section id="order" class="screen" aria-label="Choose who plays first" hidden>
       <h2>Play first or second?</h2>
       <button type="button" data-action="first">First</button>
       <button type="button" data-action="second">Second</button>
+      <button type="button" data-action="back-difficulty">Back</button>
     </section>
 
     <section id="board-screen" class="screen board-screen" aria-label="Game board" hidden>
       <h2 id="turn" aria-live="polite"></h2>
+      <button type="button" class="small-button" data-action="quit">Quit game</button>
       <p id="board-help" class="visually-hidden">Select sticks from right to left in one row. Select the leftmost selected stick again to deselect it. Press the arrow to end your turn.</p>
       <div id="board" class="board" aria-describedby="board-help"></div>
       <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" disabled>&gt;&gt;</button>
