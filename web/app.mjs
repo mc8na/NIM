@@ -2,7 +2,7 @@ import {
   BOARD_PRESETS, ROW_SIZES, MAX_ROWS, MAX_STICKS, boardPresetForRows,
   newGame, selectStick, confirmSelection, applyMove
 } from './game.mjs';
-import { randomMove, hardMove } from './cpu.mjs';
+import { randomMove, mediumMove, hardMove } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 
 const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
@@ -85,7 +85,11 @@ function scheduleCpu() {
   if (screen !== 'board-screen' || game.phase !== 'playing' || game.turn !== 'cpu') return;
   cpuTimer = window.setTimeout(() => {
     cpuTimer = null;
-    const move = game.difficulty === 'easy' ? randomMove(game.rows) : hardMove(game.rows);
+    const move = game.difficulty === 'easy'
+      ? randomMove(game.rows)
+      : game.difficulty === 'medium'
+        ? mediumMove(game.rows)
+        : hardMove(game.rows);
     game = applyMove(game, move.row, move.count);
     save();
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
@@ -252,7 +256,7 @@ document.addEventListener('click', event => {
   else if (action === 'one') screen = 'difficulty';
   else if (action === 'back-difficulty') screen = 'difficulty';
   else if (action === 'two') return start('two');
-  else if (action === 'easy' || action === 'hard') {
+  else if (action === 'easy' || action === 'medium' || action === 'hard') {
     difficulty = action;
     screen = 'order';
   } else if (action === 'first' || action === 'second') {

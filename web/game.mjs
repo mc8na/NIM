@@ -20,7 +20,7 @@ export function boardPresetForRows(rows) {
 
 export function newGame(mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES) {
   if (!['one', 'two'].includes(mode) ||
-      (mode === 'one' && !['easy', 'hard'].includes(difficulty)) ||
+      (mode === 'one' && !['easy', 'medium', 'hard'].includes(difficulty)) ||
       (mode === 'two' && difficulty !== null) ||
       !['player1', 'cpu'].includes(first) ||
       (mode === 'two' && first !== 'player1') || !validRowSizes(rowSizes)) {
@@ -36,7 +36,7 @@ export function newGame(mode, difficulty = null, first = 'player1', rowSizes = R
 export function validGame(game) {
   if (!game || typeof game !== 'object' || game.version !== 2 ||
       !['one', 'two'].includes(game.mode) ||
-      (game.mode === 'one' ? !['easy', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
+      (game.mode === 'one' ? !['easy', 'medium', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
       !validRowSizes(game.initialRows) ||
       !Array.isArray(game.rows) || game.rows.length !== game.initialRows.length ||
       !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||

@@ -55,6 +55,16 @@ test('preset and custom board choices are applied and displayed', async ({ page 
   await expect(page.getByLabel('Row 2 sticks')).toHaveValue('1');
 });
 
+test('medium difficulty is selectable and starts a CPU game', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '1 Player' }).click();
+  await page.getByRole('button', { name: 'Medium' }).click();
+  await page.getByRole('button', { name: 'First', exact: true }).click();
+  await expect(page.locator('#turn')).toHaveText('Player 1');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).difficulty))
+    .toBe('medium');
+});
+
 test('back and quit controls preserve or discard a game as confirmed', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '1 Player' }).click();

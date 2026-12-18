@@ -1,5 +1,7 @@
 import { MAX_ROWS, MAX_STICKS } from './game.mjs';
 
+export const MEDIUM_WIN_CHANCE = 2 / 3;
+
 function randomInt(min, max, random) {
   return min + Math.floor(random() * (max - min + 1));
 }
@@ -14,13 +16,15 @@ export function randomMove(rows, random = Math.random) {
   return { row, count: randomInt(1, rows[row], random) };
 }
 
-export function hardMove(rows, random = Math.random) {
+function validateBoard(rows) {
   if (!Array.isArray(rows) || rows.length < 1 || rows.length > MAX_ROWS ||
       !Array.from(rows).every(n => Number.isInteger(n) && n >= 0 && n <= MAX_STICKS)) {
     throw new Error('Invalid CPU board');
   }
   if (!rows.some(n => n > 0)) throw new Error('No legal CPU move');
+}
 
+function winningMoves(rows) {
   const moves = [];
   const largeRows = rows.filter(n => n > 1).length;
   const singleRows = rows.filter(n => n === 1);
@@ -40,6 +44,21 @@ export function hardMove(rows, random = Math.random) {
       if (remaining < n) moves.push({ row, count: n - remaining });
     });
   }
+  return moves;
+}
+
+export function hardMove(rows, random = Math.random) {
+  validateBoard(rows);
+  const moves = winningMoves(rows);
   if (moves.length === 0) return randomMove(rows, random);
   return moves[randomInt(0, moves.length - 1, random)];
+}
+
+export function mediumMove(rows, random = Math.random) {
+  validateBoard(rows);
+  const moves = winningMoves(rows);
+  if (moves.length > 0 && random() < MEDIUM_WIN_CHANCE) {
+    return moves[randomInt(0, moves.length - 1, random)];
+  }
+  return randomMove(rows, random);
 }

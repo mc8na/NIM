@@ -1,12 +1,14 @@
 # NIM
 
 A browser version of the original iOS Nim game. Play against another person
-on the same device or against the CPU on easy or hard difficulty. Select
+on the same device or against the CPU on easy, medium, or hard difficulty. Select
 sticks from right to left in one row, then press the arrow. Whoever takes the
 last stick loses. Hard mode chooses randomly among all winning moves when one
 is available; otherwise it makes a random legal move.
-Easy mode and the hard-mode fallback choose a nonempty row uniformly, then
-choose how many sticks to remove uniformly within that row.
+Medium mode chooses a winning move 67% of the time when one is available and
+otherwise makes a random legal move. Easy mode and the other CPU fallbacks
+choose a nonempty row uniformly, then choose how many sticks to remove
+uniformly within that row.
 
 Choose **Board settings** on the main menu to use the Classic (1, 3, 5, 7)
 layout, the Quick (1, 2, 3) layout, or a Custom layout with 1 to 8 rows and

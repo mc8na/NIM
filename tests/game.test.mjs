@@ -4,7 +4,7 @@ import {
   BOARD_PRESETS, MAX_ROWS, MAX_STICKS, boardPresetForRows,
   newGame, validGame, selectStick, confirmSelection, applyMove
 } from '../web/game.mjs';
-import { hardMove, randomMove } from '../web/cpu.mjs';
+import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
 
 function randomSequence(...values) {
@@ -74,6 +74,8 @@ test('CPU and human last moves award the other player', () => {
   assert.equal(selectStick(second, 0, 0), second);
   assert.equal(applyMove(second, 0, 1).winner, 'player1');
   assert.deepEqual(newGame('one', 'hard', 'cpu').rows, [1, 3, 5, 7]);
+  assert.equal(newGame('one', 'medium').difficulty, 'medium');
+  assert.ok(validGame(newGame('one', 'medium')));
 });
 
 test('custom boards validate their starting layout and support moves in any row', () => {
@@ -160,6 +162,19 @@ test('hard mode handles the last-stick rule and random fallback', () => {
   assert.throws(() => hardMove([0, 0, 0, 0]), /No legal/);
   assert.throws(() => hardMove([1, MAX_STICKS + 1]), /Invalid CPU board/);
   assert.throws(() => hardMove(Array(2)), /Invalid CPU board/);
+});
+
+test('medium mode sometimes selects a winning move and otherwise moves randomly', () => {
+  assert.equal(MEDIUM_WIN_CHANCE, 2 / 3);
+  assert.deepEqual(
+    mediumMove([3, 4, 5], randomSequence(0.66, 0)),
+    hardMove([3, 4, 5], randomSequence(0))
+  );
+  const random = mediumMove([3, 4, 5], randomSequence(2 / 3, 0.999, 0.999));
+  assert.deepEqual(random, { row: 2, count: 5 });
+  assert.deepEqual(mediumMove([0, 0, 1], randomSequence(0.1, 0, 0)), { row: 2, count: 1 });
+  assert.throws(() => mediumMove([0, 0]), /No legal/);
+  assert.throws(() => mediumMove([MAX_STICKS + 1]), /Invalid CPU board/);
 });
 
 test('hard mode finds every winning move on varied boards using misere rules', () => {
