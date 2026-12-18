@@ -1,6 +1,6 @@
 # NIM
 
-A browser version of the original iOS Nim game. Play against another person
+A web-only Nim game; there is no iPhone app. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 sticks from right to left in one row, then press the arrow. Whoever takes the
 last stick loses by default; the main menu also offers a last-stick-wins
@@ -43,7 +43,7 @@ No dependencies or build step are needed. From the repository root, run:
 python3 -m http.server 8000 --directory web
 ```
 
-Open <http://localhost:8000/>. The original iOS project remains in `NIM2.0/`.
+Open <http://localhost:8000/>.
 
 ## Publish
 
