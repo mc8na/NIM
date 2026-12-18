@@ -20,11 +20,23 @@
       <button type="button" data-action="instructions">Gameplay</button>
       <button type="button" data-action="one">1 Player</button>
       <button type="button" data-action="two">2 Player</button>
+      <button type="button" data-action="board-settings">Board settings</button>
     </section>
 
     <section id="instructions" class="screen" aria-label="Gameplay instructions" hidden>
       <p>On your turn select, from right to left, one or more sticks from a single row. Then press the arrow button to remove the selected sticks from the board and pass control to your opponent. Whoever removes the last stick from the board loses!</p>
       <button type="button" data-action="menu">Back</button>
+    </section>
+
+    <section id="board-settings" class="screen" aria-label="Board settings" hidden>
+      <h2>Board settings</h2>
+      <form id="board-form">
+        <label for="row-count">Number of rows</label>
+        <input id="row-count" type="number" min="1" step="1" required>
+        <div id="row-settings"></div>
+        <button type="submit">Save board</button>
+      </form>
+      <button type="button" data-action="menu">Cancel</button>
     </section>
 
     <section id="difficulty" class="screen" aria-label="Difficulty" hidden>

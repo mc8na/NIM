@@ -1,4 +1,4 @@
-import { validGame } from './game.mjs';
+import { ROW_SIZES, validGame } from './game.mjs';
 
 export const STORAGE_KEY = 'nim-game-v1';
 
@@ -10,6 +10,9 @@ export function loadGame(storage) {
     game = JSON.parse(saved);
   } catch (error) {
     throw new Error('The saved game is not valid JSON.', { cause: error });
+  }
+  if (game && game.version === 1) {
+    game = { ...game, version: 2, initialRows: [...ROW_SIZES] };
   }
   if (!validGame(game)) throw new Error('The saved game contains invalid state.');
   return game;

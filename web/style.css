@@ -76,8 +76,8 @@ button:disabled { cursor: default; }
 }
 
 .board-screen { position: relative; justify-content: flex-start; }
-.board { width: min(100%, 350px); min-width: 308px; margin-top: 6px; }
-.row { display: flex; height: 65px; align-items: center; }
+.board { width: min(100%, max(350px, calc(var(--columns) * 44px))); margin-top: 6px; overflow-x: auto; }
+.row { display: flex; min-width: calc(var(--columns) * 44px); height: 65px; align-items: center; }
 .stick {
   flex: 1 1 0;
   min-width: 0;
@@ -92,6 +92,11 @@ button:disabled { cursor: default; }
 .stick.removed { visibility: hidden; }
 .confirm { align-self: flex-end; color: #141414; padding: 0 12px; }
 .confirm:disabled { color: #999; }
+
+#board-form, #row-settings { display: grid; gap: 10px; }
+#board-form { width: min(100%, 300px); }
+#board-form label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#board-form input { width: 70px; padding: 6px; font: inherit; }
 
 .warning {
   margin: 0 0 16px;

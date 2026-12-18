@@ -1,15 +1,19 @@
-import { ROW_SIZES, newGame, selectStick, confirmSelection, applyMove } from './game.mjs';
+import { ROW_SIZES, MAX_ROWS, MAX_STICKS, newGame, selectStick, confirmSelection, applyMove } from './game.mjs';
 import { randomMove, hardMove } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 
-const screens = ['menu', 'instructions', 'difficulty', 'order', 'board-screen', 'result'];
+const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
 const board = document.querySelector('#board');
+const boardForm = document.querySelector('#board-form');
+const rowCount = document.querySelector('#row-count');
+const rowSettings = document.querySelector('#row-settings');
 const confirm = document.querySelector('#confirm');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 let screen = 'menu';
 let game = null;
 let difficulty = null;
+let rowSizes = [...ROW_SIZES];
 let cpuTimer = null;
 
 function showWarning(message, error) {
@@ -74,37 +78,74 @@ function render() {
 
 function start(mode, first = 'player1') {
   cancelCpu();
-  game = newGame(mode, mode === 'one' ? difficulty : null, first);
+  game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes);
+  buildBoard(game.initialRows);
   screen = 'board-screen';
   save();
   render();
   scheduleCpu();
 }
 
-for (let row = 0; row < ROW_SIZES.length; row++) {
-  const rowElement = document.createElement('div');
-  rowElement.className = 'row';
-  rowElement.setAttribute('role', 'group');
-  rowElement.setAttribute('aria-label', `Row ${row + 1}`);
-  for (let index = 0; index < 7; index++) {
-    if (index >= ROW_SIZES[row]) {
-      const spacer = document.createElement('span');
-      spacer.className = 'stick';
-      spacer.setAttribute('aria-hidden', 'true');
-      rowElement.append(spacer);
-      continue;
+function buildBoard(sizes) {
+  board.replaceChildren();
+  const columns = Math.max(...sizes);
+  board.style.setProperty('--columns', columns);
+  for (let row = 0; row < sizes.length; row++) {
+    const rowElement = document.createElement('div');
+    rowElement.className = 'row';
+    rowElement.setAttribute('role', 'group');
+    rowElement.setAttribute('aria-label', `Row ${row + 1}`);
+    for (let index = 0; index < columns; index++) {
+      if (index >= sizes[row]) {
+        const spacer = document.createElement('span');
+        spacer.className = 'stick';
+        spacer.setAttribute('aria-hidden', 'true');
+        rowElement.append(spacer);
+        continue;
+      }
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'stick';
+      button.dataset.row = row;
+      button.dataset.index = index;
+      button.setAttribute('aria-label', `Row ${row + 1}, stick ${index + 1}`);
+      button.textContent = 'I';
+      rowElement.append(button);
     }
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'stick';
-    button.dataset.row = row;
-    button.dataset.index = index;
-    button.setAttribute('aria-label', `Row ${row + 1}, stick ${index + 1}`);
-    button.textContent = 'I';
-    rowElement.append(button);
+    board.append(rowElement);
   }
-  board.append(rowElement);
 }
+
+function showRowSettings(sizes) {
+  rowSettings.replaceChildren();
+  sizes.forEach((size, index) => {
+    const label = document.createElement('label');
+    label.textContent = `Row ${index + 1} sticks`;
+    const input = document.createElement('input');
+    input.type = 'number';
+    input.min = '1';
+    input.max = String(MAX_STICKS);
+    input.step = '1';
+    input.required = true;
+    input.value = size;
+    label.append(input);
+    rowSettings.append(label);
+  });
+}
+
+rowCount.max = String(MAX_ROWS);
+rowCount.addEventListener('input', () => {
+  if (!rowCount.validity.valid) return;
+  const sizes = [...rowSettings.querySelectorAll('input')].map(input => input.value);
+  showRowSettings(Array.from({ length: Number(rowCount.value) }, (_, index) => sizes[index] ?? 1));
+});
+
+boardForm.addEventListener('submit', event => {
+  event.preventDefault();
+  rowSizes = [...rowSettings.querySelectorAll('input')].map(input => Number(input.value));
+  screen = 'menu';
+  render();
+});
 
 board.addEventListener('click', event => {
   const button = event.target.closest('button');
@@ -138,6 +179,11 @@ document.addEventListener('click', event => {
     clearSaved();
     screen = 'menu';
   } else if (action === 'instructions') screen = 'instructions';
+  else if (action === 'board-settings') {
+    rowCount.value = rowSizes.length;
+    showRowSettings(rowSizes);
+    screen = 'board-settings';
+  }
   else if (action === 'one') screen = 'difficulty';
   else if (action === 'two') return start('two');
   else if (action === 'easy' || action === 'hard') {
@@ -163,6 +209,8 @@ try {
   game = loadGame(window.localStorage);
   if (game) {
     difficulty = game.difficulty;
+    rowSizes = [...game.initialRows];
+    buildBoard(game.initialRows);
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
   }
 } catch (error) {

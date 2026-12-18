@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, validGame, selectStick, confirmSelection, applyMove } from '../web/game.mjs';
+import { MAX_ROWS, MAX_STICKS, newGame, validGame, selectStick, confirmSelection, applyMove } from '../web/game.mjs';
 import { hardMove, randomMove } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
 
@@ -63,6 +63,27 @@ test('CPU and human last moves award the other player', () => {
   assert.deepEqual(newGame('one', 'hard', 'cpu').rows, [1, 3, 5, 7]);
 });
 
+test('custom boards validate their starting layout and support moves in any row', () => {
+  const sizes = [12, 1, 3, 5, 2, 4, 6, 8];
+  let game = newGame('two', null, 'player1', sizes);
+  sizes[7] = 1;
+  assert.equal(game.initialRows[7], 8);
+  game = confirmSelection(selectStick(game, 7, 7));
+  assert.equal(game.rows[7], 7);
+  assert.equal(game.initialRows[7], 8);
+  assert.ok(validGame(game));
+  assert.throws(() => applyMove(game, 8, 1), /Invalid move/);
+  assert.throws(() => newGame('two', null, 'player1', []), /Invalid game settings/);
+  assert.throws(() => newGame('two', null, 'player1', Array(MAX_ROWS + 1).fill(1)), /Invalid game settings/);
+  assert.throws(() => newGame('two', null, 'player1', Array(2)), /Invalid game settings/);
+  for (const invalid of [0, -1, 1.5, MAX_STICKS + 1]) {
+    assert.throws(() => newGame('two', null, 'player1', [invalid]), /Invalid game settings/);
+  }
+  assert.equal(validGame({ ...game, rows: [1] }), false);
+  assert.equal(validGame({ ...game, rows: [13, ...game.rows.slice(1)] }), false);
+  assert.equal(validGame({ ...game, rows: Array(8) }), false);
+});
+
 test('easy mode retries empty rows and selects a count within the chosen row', () => {
   assert.deepEqual(randomMove([0, 0, 4, 0], randomSequence(0, 0.6, 0.99)), { row: 2, count: 4 });
   assert.throws(() => randomMove([0, 0, 0, 0]), /No legal/);
@@ -119,7 +140,72 @@ test('hard mode handles the last-stick rule and random fallback', () => {
   assert.deepEqual(hardMove([0, 0, 1, 1], randomSequence(0)), { row: 2, count: 1 });
   assert.deepEqual(hardMove([0, 0, 0, 1], randomSequence(0.9, 0)), { row: 3, count: 1 });
   assert.throws(() => hardMove([0, 0, 0, 0]), /No legal/);
-  assert.throws(() => hardMove([1, 3, 5, 8]), /Invalid CPU board/);
+  assert.throws(() => hardMove([1, MAX_STICKS + 1]), /Invalid CPU board/);
+  assert.throws(() => hardMove(Array(2)), /Invalid CPU board/);
+});
+
+test('hard mode finds every winning move on varied boards using misere rules', () => {
+  const memo = new Map();
+  function isWinning(rows) {
+    const key = rows.join(',');
+    if (memo.has(key)) return memo.get(key);
+    for (let row = 0; row < rows.length; row++) {
+      for (let count = 1; count <= rows[row]; count++) {
+        const next = [...rows];
+        next[row] -= count;
+        if (next.some(n => n > 0) && !isWinning(next)) {
+          memo.set(key, true);
+          return true;
+        }
+      }
+    }
+    memo.set(key, false);
+    return false;
+  }
+  for (const limits of [[4], [3, 3], [3, 3, 3, 3], [2, 2, 2, 2, 2], [1, 1, 1, 1, 1, 1, 1, 1]]) {
+    function check(rows) {
+      if (rows.length < limits.length) {
+        for (let n = 0; n <= limits[rows.length]; n++) check([...rows, n]);
+        return;
+      }
+      if (!rows.some(n => n > 0)) return;
+      const expected = [];
+      rows.forEach((n, row) => {
+        for (let count = 1; count <= n; count++) {
+          const next = [...rows];
+          next[row] -= count;
+          if (next.some(value => value > 0) && !isWinning(next)) expected.push(`${row}:${count}`);
+        }
+      });
+      if (expected.length) {
+        const actual = expected.map((_, i) => {
+          const move = hardMove(rows, () => (i + 0.5) / expected.length);
+          return `${move.row}:${move.count}`;
+        });
+        assert.deepEqual(actual.sort(), expected.sort(), `rows ${rows}`);
+      } else {
+        const first = rows.findIndex(n => n > 0);
+        const move = hardMove(rows, randomSequence((first + 0.5) / rows.length, 0));
+        assert.equal(move.row, first);
+        assert.equal(move.count, 1);
+      }
+    }
+    check([]);
+  }
+});
+
+test('saved classic games migrate and custom layouts survive save and restore', () => {
+  const store = storage();
+  const original = selectStick(newGame('one', 'hard'), 3, 6);
+  const { initialRows, ...oldGame } = original;
+  store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1 }));
+  assert.deepEqual(loadGame(store), original);
+  store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1, rows: [1, 3, 5, 8] }));
+  assert.throws(() => loadGame(store), /invalid state/);
+  const custom = applyMove(newGame('one', 'hard', 'cpu', [12, 2, 1, 3, 5]), 4, 3);
+  saveGame(store, custom);
+  assert.deepEqual(loadGame(store), custom);
+  assert.equal(loadGame(store).version, 2);
 });
 
 test('saved games restore selections and CPU turns; invalid or unavailable storage is reported', () => {

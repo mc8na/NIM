@@ -1,26 +1,34 @@
 export const ROW_SIZES = [1, 3, 5, 7];
+export const MAX_ROWS = 8;
+export const MAX_STICKS = 12;
 
-export function newGame(mode, difficulty = null, first = 'player1') {
+export function validRowSizes(rows) {
+  return Array.isArray(rows) && rows.length >= 1 && rows.length <= MAX_ROWS &&
+    Array.from(rows).every(n => Number.isInteger(n) && n >= 1 && n <= MAX_STICKS);
+}
+
+export function newGame(mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES) {
   if (!['one', 'two'].includes(mode) ||
       (mode === 'one' && !['easy', 'hard'].includes(difficulty)) ||
       (mode === 'two' && difficulty !== null) ||
       !['player1', 'cpu'].includes(first) ||
-      (mode === 'two' && first !== 'player1')) {
+      (mode === 'two' && first !== 'player1') || !validRowSizes(rowSizes)) {
     throw new Error('Invalid game settings');
   }
   return {
-    version: 1, mode, difficulty, rows: [...ROW_SIZES],
+    version: 2, mode, difficulty, initialRows: [...rowSizes], rows: [...rowSizes],
     turn: first, selectedRow: null, selectedCount: 0,
     phase: 'playing', winner: null
   };
 }
 
 export function validGame(game) {
-  if (!game || typeof game !== 'object' || game.version !== 1 ||
+  if (!game || typeof game !== 'object' || game.version !== 2 ||
       !['one', 'two'].includes(game.mode) ||
       (game.mode === 'one' ? !['easy', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
-      !Array.isArray(game.rows) || game.rows.length !== 4 ||
-      !game.rows.every((n, i) => Number.isInteger(n) && n >= 0 && n <= ROW_SIZES[i]) ||
+      !validRowSizes(game.initialRows) ||
+      !Array.isArray(game.rows) || game.rows.length !== game.initialRows.length ||
+      !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||
       !['playing', 'finished'].includes(game.phase) ||
       !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.turn) ||
       !Number.isInteger(game.selectedCount)) return false;
@@ -35,13 +43,13 @@ export function validGame(game) {
   if (remaining === 0 || game.winner !== null) return false;
   if (game.selectedCount === 0) return game.selectedRow === null;
   return game.turn !== 'cpu' && Number.isInteger(game.selectedRow) &&
-    game.selectedRow >= 0 && game.selectedRow < 4 &&
+    game.selectedRow >= 0 && game.selectedRow < game.rows.length &&
     game.selectedCount > 0 && game.selectedCount <= game.rows[game.selectedRow];
 }
 
 export function selectStick(game, row, index) {
   if (game.phase !== 'playing' || game.turn === 'cpu' ||
-      !Number.isInteger(row) || row < 0 || row >= 4 ||
+      !Number.isInteger(row) || row < 0 || row >= game.rows.length ||
       !Number.isInteger(index) || index < 0 || index >= game.rows[row]) return game;
   const count = game.selectedCount;
   if (count && game.selectedRow !== row) return game;
@@ -56,7 +64,7 @@ export function selectStick(game, row, index) {
 }
 
 export function applyMove(game, row, count) {
-  if (game.phase !== 'playing' || !Number.isInteger(row) || row < 0 || row >= 4 ||
+  if (game.phase !== 'playing' || !Number.isInteger(row) || row < 0 || row >= game.rows.length ||
       !Number.isInteger(count) || count < 1 || count > game.rows[row]) {
     throw new Error('Invalid move');
   }

@@ -6,6 +6,11 @@ sticks from right to left in one row, then press the arrow. Whoever takes the
 last stick loses. Hard mode chooses randomly among all winning moves when one
 is available; otherwise it makes a random legal move.
 
+Choose **Board settings** on the main menu to set 1 to 8 rows and 1 to 12
+sticks per row. The default is the classic 1, 3, 5, 7 layout. The selected
+board is reused for new games during the current session; a restored game
+also restores its starting board. Wider boards can be scrolled horizontally.
+
 ## Run locally
 
 No dependencies or build step are needed. From the repository root, run:
@@ -27,7 +32,8 @@ The current game is saved in browser local storage and restored after a page
 refresh, including a pending CPU move. Storage is specific to the browser,
 device, and site origin; clearing browser data removes the saved game. If
 storage is unavailable, the game reports the problem and can still be played
-without reliable refresh recovery.
+without reliable refresh recovery. Saved games from the original fixed-board
+version are restored with the classic starting layout.
 
 ## Tests
 
