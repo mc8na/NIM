@@ -42,5 +42,18 @@ version are restored with the classic starting layout.
 
 ## Tests
 
-With Node.js installed, run `node --test tests/*.test.mjs`. The tests use only
-Node's built-in test runner.
+With Node.js installed, run `node --test tests/*.test.mjs` for the unit tests;
+they use only Node's built-in test runner.
+
+The browser tests require Node.js 20 or newer, npm, Python 3, and Playwright's
+Chromium browser:
+
+```sh
+npm ci
+npx playwright install chromium
+npm run test:browser
+```
+
+On Linux, Playwright may also require system libraries; see
+<https://playwright.dev/docs/intro#system-requirements>. The test runner starts
+its own local server on port 4173, which must be available.
