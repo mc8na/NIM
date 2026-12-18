@@ -5,11 +5,12 @@ function randomInt(min, max, random) {
 }
 
 export function randomMove(rows, random = Math.random) {
-  if (!rows.some(n => n > 0)) throw new Error('No legal CPU move');
-  let row;
-  do {
-    row = randomInt(0, rows.length - 1, random);
-  } while (rows[row] === 0);
+  const nonempty = [];
+  rows.forEach((count, row) => {
+    if (count > 0) nonempty.push(row);
+  });
+  if (nonempty.length === 0) throw new Error('No legal CPU move');
+  const row = nonempty[randomInt(0, nonempty.length - 1, random)];
   return { row, count: randomInt(1, rows[row], random) };
 }
 

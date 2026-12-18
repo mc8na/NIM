@@ -71,6 +71,29 @@ test('a pending CPU move survives refresh and announces the result', async ({ pa
   await expect(page.getByRole('heading', { name: 'Player 1 wins!' })).toBeVisible();
 });
 
+test('easy CPU can move when only the last row remains', async ({ page }) => {
+  await page.clock.install({ time: new Date('2025-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2025-01-01T00:00:01Z'));
+  await page.addInitScript(() => {
+    let draws = 0;
+    Math.random = () => {
+      if (++draws > 2) throw new Error('Unexpected random retry');
+      return 0;
+    };
+  });
+  await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.setItem('nim-game-v1', JSON.stringify({
+      version: 2, mode: 'one', difficulty: 'easy',
+      initialRows: [1, 1, 1, 1, 1, 1, 1, 2], rows: [0, 0, 0, 0, 0, 0, 0, 2],
+      turn: 'cpu', selectedRow: null, selectedCount: 0, phase: 'playing', winner: null
+    }));
+  });
+  await page.reload();
+  await page.clock.fastForward(2000);
+  await expect(page.getByRole('status')).toHaveText('CPU removed 1 stick from row 8. Player 1\'s turn.');
+});
+
 test('quitting cancels a pending CPU move', async ({ page }) => {
   await page.clock.install({ time: new Date('2025-01-01T00:00:00Z') });
   await page.clock.pauseAt(new Date('2025-01-01T00:00:01Z'));

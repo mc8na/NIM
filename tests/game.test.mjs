@@ -84,8 +84,13 @@ test('custom boards validate their starting layout and support moves in any row'
   assert.equal(validGame({ ...game, rows: Array(8) }), false);
 });
 
-test('easy mode retries empty rows and selects a count within the chosen row', () => {
-  assert.deepEqual(randomMove([0, 0, 4, 0], randomSequence(0, 0.6, 0.99)), { row: 2, count: 4 });
+test('random moves choose nonempty rows uniformly and then a count in that row', () => {
+  const rows = [0, 2, 0, 4, 0, 1];
+  for (const [draw, row] of [[0, 1], [1 / 3, 3], [2 / 3, 5], [0.999, 5]]) {
+    assert.deepEqual(randomMove(rows, randomSequence(draw, 0)), { row, count: 1 });
+    assert.deepEqual(randomMove(rows, randomSequence(draw, 0.999)), { row, count: rows[row] });
+  }
+  assert.deepEqual(randomMove([0, 0, 0, 0, 0, 0, 0, 5], randomSequence(0, 0.999)), { row: 7, count: 5 });
   assert.throws(() => randomMove([0, 0, 0, 0]), /No legal/);
 });
 
@@ -185,7 +190,7 @@ test('hard mode finds every winning move on varied boards using misere rules', (
         assert.deepEqual(actual.sort(), expected.sort(), `rows ${rows}`);
       } else {
         const first = rows.findIndex(n => n > 0);
-        const move = hardMove(rows, randomSequence((first + 0.5) / rows.length, 0));
+        const move = hardMove(rows, randomSequence(0, 0));
         assert.equal(move.row, first);
         assert.equal(move.count, 1);
       }
