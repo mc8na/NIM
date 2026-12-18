@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ROWS, MAX_STICKS, newGame, validGame, selectStick, confirmSelection, applyMove } from '../web/game.mjs';
+import {
+  BOARD_PRESETS, MAX_ROWS, MAX_STICKS, boardPresetForRows,
+  newGame, validGame, selectStick, confirmSelection, applyMove
+} from '../web/game.mjs';
 import { hardMove, randomMove } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
 
@@ -35,6 +38,16 @@ test('selection starts at the right and extends and retracts from the left', () 
   game = selectStick(game, 2, 4);
   assert.equal(game.selectedRow, null);
   assert.equal(game.selectedCount, 0);
+});
+
+test('board presets are recognized without changing custom layouts', () => {
+  assert.deepEqual(BOARD_PRESETS.classic, [1, 3, 5, 7]);
+  assert.deepEqual(BOARD_PRESETS.quick, [1, 2, 3]);
+  assert.equal(boardPresetForRows(BOARD_PRESETS.classic), 'classic');
+  assert.equal(boardPresetForRows(BOARD_PRESETS.quick), 'quick');
+  assert.equal(boardPresetForRows([4, 2]), 'custom');
+  assert.equal(boardPresetForRows([]), 'custom');
+  assert.throws(() => { BOARD_PRESETS.quick.push(4); }, TypeError);
 });
 
 test('confirmed moves alternate turns and taking the last stick loses', () => {

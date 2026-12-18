@@ -8,10 +8,12 @@ is available; otherwise it makes a random legal move.
 Easy mode and the hard-mode fallback choose a nonempty row uniformly, then
 choose how many sticks to remove uniformly within that row.
 
-Choose **Board settings** on the main menu to set 1 to 8 rows and 1 to 12
-sticks per row. The default is the classic 1, 3, 5, 7 layout. The selected
-board is reused for new games during the current session; a restored game
-also restores its starting board. Wider boards can be scrolled horizontally.
+Choose **Board settings** on the main menu to use the Classic (1, 3, 5, 7)
+layout, the Quick (1, 2, 3) layout, or a Custom layout with 1 to 8 rows and
+1 to 12 sticks per row. The selected board is displayed in the menu and
+during play, and is reused for new games during the current session. A
+restored game also restores its starting board. Wider boards can be scrolled
+horizontally.
 Use **Back** to revisit setup screens, or **Quit game** to return to the menu.
 Quitting requires confirmation and removes the saved game.
 Selected sticks are bold and underlined as well as colored. Moves and results

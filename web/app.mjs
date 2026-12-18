@@ -1,12 +1,18 @@
-import { ROW_SIZES, MAX_ROWS, MAX_STICKS, newGame, selectStick, confirmSelection, applyMove } from './game.mjs';
+import {
+  BOARD_PRESETS, ROW_SIZES, MAX_ROWS, MAX_STICKS, boardPresetForRows,
+  newGame, selectStick, confirmSelection, applyMove
+} from './game.mjs';
 import { randomMove, hardMove } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 
 const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
 const board = document.querySelector('#board');
 const boardForm = document.querySelector('#board-form');
+const presetInputs = [...document.querySelectorAll('input[name="board-preset"]')];
+const customBoardSettings = document.querySelector('#custom-board-settings');
 const rowCount = document.querySelector('#row-count');
 const rowSettings = document.querySelector('#row-settings');
+const selectedBoardLabel = document.querySelector('#selected-board-label');
 const confirm = document.querySelector('#confirm');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
@@ -16,6 +22,7 @@ let renderedScreen = null;
 let game = null;
 let difficulty = null;
 let rowSizes = [...ROW_SIZES];
+let boardPreset = 'classic';
 let cpuTimer = null;
 
 function showWarning(message, error) {
@@ -53,6 +60,22 @@ function gameStatus() {
   return game.phase === 'finished' ? `${playerName(game.winner)} wins!` : `${playerName(game.turn)}'s turn.`;
 }
 
+function boardDescription(preset, sizes) {
+  const label = preset === 'custom' ? 'Custom' : `${preset[0].toUpperCase()}${preset.slice(1)}`;
+  return `${label} (${sizes.join(', ')})`;
+}
+
+function setBoardPreset(preset, sizes = rowSizes) {
+  const custom = preset === 'custom';
+  presetInputs.forEach(input => { input.checked = input.value === preset; });
+  customBoardSettings.hidden = !custom;
+  rowCount.disabled = !custom;
+  for (const input of rowSettings.querySelectorAll('input')) input.disabled = !custom;
+  rowCount.value = sizes.length;
+  showRowSettings(sizes);
+  for (const input of rowSettings.querySelectorAll('input')) input.disabled = !custom;
+}
+
 function announceMove(player, row, count) {
   feedback.textContent = `${playerName(player)} removed ${count} ${count === 1 ? 'stick' : 'sticks'} from row ${row + 1}. ${gameStatus()}`;
 }
@@ -73,12 +96,15 @@ function scheduleCpu() {
 
 function render() {
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
+  selectedBoardLabel.textContent = boardDescription(boardPreset, rowSizes);
   if (renderedScreen !== null && renderedScreen !== screen) {
     document.getElementById(screen).focus({ preventScroll: true });
   }
   renderedScreen = screen;
   if (!game) return;
   document.querySelector('#turn').textContent = playerName(game.turn);
+  document.querySelector('#game-board-label').textContent =
+    `Board: ${boardDescription(boardPreset, game.initialRows)}`;
   document.querySelector('#winner').textContent = game.winner ? `${playerName(game.winner)} wins!` : '';
   for (const button of board.querySelectorAll('button')) {
     const row = Number(button.dataset.row);
@@ -156,11 +182,25 @@ rowCount.addEventListener('input', () => {
   if (!rowCount.validity.valid) return;
   const sizes = [...rowSettings.querySelectorAll('input')].map(input => input.value);
   showRowSettings(Array.from({ length: Number(rowCount.value) }, (_, index) => sizes[index] ?? 1));
+  for (const input of rowSettings.querySelectorAll('input')) input.disabled = false;
 });
+
+for (const input of presetInputs) {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    const preset = input.value;
+    const sizes = preset === 'custom' ? rowSizes : BOARD_PRESETS[preset];
+    setBoardPreset(preset, sizes);
+  });
+}
 
 boardForm.addEventListener('submit', event => {
   event.preventDefault();
-  rowSizes = [...rowSettings.querySelectorAll('input')].map(input => Number(input.value));
+  const selectedPreset = presetInputs.find(input => input.checked)?.value ?? 'custom';
+  boardPreset = selectedPreset;
+  rowSizes = selectedPreset === 'custom'
+    ? [...rowSettings.querySelectorAll('input')].map(input => Number(input.value))
+    : [...BOARD_PRESETS[selectedPreset]];
   screen = 'menu';
   render();
 });
@@ -206,8 +246,7 @@ document.addEventListener('click', event => {
     screen = 'menu';
   } else if (action === 'instructions') screen = 'instructions';
   else if (action === 'board-settings') {
-    rowCount.value = rowSizes.length;
-    showRowSettings(rowSizes);
+    setBoardPreset(boardPreset);
     screen = 'board-settings';
   }
   else if (action === 'one') screen = 'difficulty';
@@ -238,6 +277,7 @@ try {
   if (game) {
     difficulty = game.difficulty;
     rowSizes = [...game.initialRows];
+    boardPreset = boardPresetForRows(rowSizes);
     buildBoard(game.initialRows);
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
   }

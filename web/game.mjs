@@ -1,10 +1,21 @@
-export const ROW_SIZES = [1, 3, 5, 7];
+export const BOARD_PRESETS = Object.freeze({
+  classic: Object.freeze([1, 3, 5, 7]),
+  quick: Object.freeze([1, 2, 3])
+});
+export const ROW_SIZES = BOARD_PRESETS.classic;
 export const MAX_ROWS = 8;
 export const MAX_STICKS = 12;
 
 export function validRowSizes(rows) {
   return Array.isArray(rows) && rows.length >= 1 && rows.length <= MAX_ROWS &&
     Array.from(rows).every(n => Number.isInteger(n) && n >= 1 && n <= MAX_STICKS);
+}
+
+export function boardPresetForRows(rows) {
+  if (!validRowSizes(rows)) return 'custom';
+  const match = Object.entries(BOARD_PRESETS).find(([, sizes]) =>
+    sizes.length === rows.length && sizes.every((size, index) => size === rows[index]));
+  return match?.[0] ?? 'custom';
 }
 
 export function newGame(mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES) {

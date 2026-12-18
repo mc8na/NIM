@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test('custom boards restore a selection and the next turn', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
   await page.getByLabel('Number of rows').fill('2');
   await page.getByLabel('Row 1 sticks').fill('13');
   await page.getByRole('button', { name: 'Save board' }).click();
@@ -22,6 +23,36 @@ test('custom boards restore a selection and the next turn', async ({ page }) => 
   await page.reload();
   await expect(page.locator('#turn')).toHaveText('Player 2');
   await expect(row.locator('button.removed')).toHaveCount(1);
+});
+
+test('preset and custom board choices are applied and displayed', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('#selected-board-label')).toHaveText('Classic (1, 3, 5, 7)');
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await expect(page.getByRole('radio', { name: /Classic/ })).toBeChecked();
+  await page.getByRole('radio', { name: /Quick/ }).check();
+  await expect(page.getByLabel('Number of rows')).toBeHidden();
+  await page.getByRole('button', { name: 'Save board' }).click();
+  await expect(page.locator('#selected-board-label')).toHaveText('Quick (1, 2, 3)');
+
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await expect(page.getByRole('group', { name: 'Row 3', exact: true })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Row 4', exact: true })).toHaveCount(0);
+  await expect(page.locator('#game-board-label')).toHaveText('Board: Quick (1, 2, 3)');
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Quit game' }).click();
+
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('2');
+  await page.getByLabel('Row 1 sticks').fill('4');
+  await page.getByLabel('Row 2 sticks').fill('1');
+  await page.getByRole('button', { name: 'Save board' }).click();
+  await expect(page.locator('#selected-board-label')).toHaveText('Custom (4, 1)');
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await expect(page.getByRole('radio', { name: /Custom/ })).toBeChecked();
+  await expect(page.getByLabel('Row 1 sticks')).toHaveValue('4');
+  await expect(page.getByLabel('Row 2 sticks')).toHaveValue('1');
 });
 
 test('back and quit controls preserve or discard a game as confirmed', async ({ page }) => {
@@ -55,6 +86,7 @@ test('a pending CPU move survives refresh and announces the result', async ({ pa
   await page.clock.pauseAt(new Date('2025-01-01T00:00:01Z'));
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
   await page.getByLabel('Number of rows').fill('1');
   await page.getByLabel('Row 1 sticks').fill('1');
   await page.getByRole('button', { name: 'Save board' }).click();
@@ -129,6 +161,7 @@ test('canceling quit allows the pending CPU move to continue', async ({ page }) 
 test('keyboard play provides focus, selection cues, and result feedback', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
   await page.getByLabel('Number of rows').fill('1');
   await page.getByLabel('Row 1 sticks').fill('1');
   await page.getByRole('button', { name: 'Save board' }).click();
@@ -190,6 +223,7 @@ test('wide boards remain keyboard-accessible on narrow screens', async ({ page }
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
   await page.getByLabel('Number of rows').fill('1');
   await page.getByLabel('Row 1 sticks').fill('12');
   await page.getByRole('button', { name: 'Save board' }).click();
