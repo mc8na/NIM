@@ -20,7 +20,10 @@ Use **Back** to revisit setup screens, or **Quit game** to return to the menu.
 Quitting requires confirmation and removes the saved game.
 Selected sticks are bold and underlined as well as colored. Moves and results
 are displayed and announced to assistive technology; the game can be played
-with a keyboard.
+with a keyboard. Confirmed moves appear in a move history and can be undone.
+Local two-player games undo one move at a time. Against the CPU, undo restores
+the latest human move and its following CPU response together when present;
+undoing before a pending CPU response is made only restores the human move.
 
 ## Run locally
 

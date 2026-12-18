@@ -115,6 +115,11 @@ button:disabled { cursor: default; }
 .board-presets span { display: grid; }
 .board-presets small { color: #555; }
 .board-label { margin: -8px 0 0; color: #555; font-size: 14px; }
+.game-tools { margin-top: 18px; padding-top: 16px; border-top: 1px solid #d9dde5; }
+.game-tools h2 { margin-top: 8px; font-size: 18px; }
+.game-tools .small-button { margin: 0; }
+.move-history { max-height: 180px; margin: 12px 0 0; padding-left: 30px; overflow-y: auto; text-align: left; line-height: 1.5; }
+.empty-history { color: #666; list-style: none; margin-left: -20px; }
 
 .warning {
   margin: 0 0 16px;

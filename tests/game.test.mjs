@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BOARD_PRESETS, MAX_ROWS, MAX_STICKS, boardPresetForRows,
-  newGame, validGame, selectStick, confirmSelection, applyMove
+  newGame, validGame, selectStick, confirmSelection, applyMove, undoMoves
 } from '../web/game.mjs';
 import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
@@ -59,12 +59,42 @@ test('confirmed moves alternate turns and taking the last stick loses', () => {
   assert.deepEqual(game.rows, [1, 1, 5, 7]);
   assert.equal(game.turn, 'player2');
   assert.equal(game.selectedCount, 0);
-  game = { ...game, rows: [1, 0, 0, 0] };
+  game = { ...game, rows: [1, 0, 0, 0], history: [], historyComplete: false };
   game = confirmSelection(selectStick(game, 0, 0));
   assert.equal(game.winner, 'player1');
   assert.equal(game.phase, 'finished');
   assert.ok(validGame(game));
   assert.throws(() => applyMove(game, 0, 1), /Invalid move/);
+});
+
+test('move history supports one-step and paired undo operations', () => {
+  let game = newGame('two', null, 'player1', [3, 2]);
+  game = confirmSelection(selectStick(game, 0, 2));
+  assert.deepEqual(game.rows, [2, 2]);
+  assert.equal(game.history.length, 1);
+  assert.deepEqual(game.history[0], {
+    player: 'player1', row: 0, count: 1, rowsBefore: [3, 2]
+  });
+  game = confirmSelection(selectStick(game, 0, 1));
+  assert.equal(game.turn, 'player1');
+  assert.equal(game.history.length, 2);
+
+  game = undoMoves(game);
+  assert.deepEqual(game.rows, [2, 2]);
+  assert.equal(game.turn, 'player2');
+  assert.equal(game.history.length, 1);
+  assert.ok(validGame(game));
+
+  let cpuGame = applyMove(newGame('one', 'easy', 'player1', [2]), 0, 1);
+  cpuGame = applyMove(cpuGame, 0, 1);
+  assert.equal(cpuGame.phase, 'finished');
+  cpuGame = undoMoves(cpuGame, 2);
+  assert.deepEqual(cpuGame.rows, [2]);
+  assert.equal(cpuGame.turn, 'player1');
+  assert.equal(cpuGame.phase, 'playing');
+  assert.equal(cpuGame.history.length, 0);
+  assert.ok(validGame(cpuGame));
+  assert.throws(() => undoMoves(cpuGame), /Invalid undo/);
 });
 
 test('CPU and human last moves award the other player', () => {
@@ -232,13 +262,13 @@ test('saved classic games migrate and custom layouts survive save and restore', 
   const original = selectStick(newGame('one', 'hard'), 3, 6);
   const { initialRows, ...oldGame } = original;
   store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1 }));
-  assert.deepEqual(loadGame(store), original);
+  assert.deepEqual(loadGame(store), { ...original, historyComplete: false });
   store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1, rows: [1, 3, 5, 8] }));
   assert.throws(() => loadGame(store), /invalid state/);
   const custom = applyMove(newGame('one', 'hard', 'cpu', [12, 2, 1, 3, 5]), 4, 3);
   saveGame(store, custom);
   assert.deepEqual(loadGame(store), custom);
-  assert.equal(loadGame(store).version, 2);
+  assert.equal(loadGame(store).version, 3);
 });
 
 test('saved games restore selections and CPU turns; invalid or unavailable storage is reported', () => {

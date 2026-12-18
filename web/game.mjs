@@ -27,14 +27,14 @@ export function newGame(mode, difficulty = null, first = 'player1', rowSizes = R
     throw new Error('Invalid game settings');
   }
   return {
-    version: 2, mode, difficulty, initialRows: [...rowSizes], rows: [...rowSizes],
+    version: 3, mode, difficulty, initialRows: [...rowSizes], rows: [...rowSizes],
     turn: first, selectedRow: null, selectedCount: 0,
-    phase: 'playing', winner: null
+    phase: 'playing', winner: null, history: [], historyComplete: true
   };
 }
 
 export function validGame(game) {
-  if (!game || typeof game !== 'object' || game.version !== 2 ||
+  if (!game || typeof game !== 'object' || game.version !== 3 ||
       !['one', 'two'].includes(game.mode) ||
       (game.mode === 'one' ? !['easy', 'medium', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
       !validRowSizes(game.initialRows) ||
@@ -42,7 +42,40 @@ export function validGame(game) {
       !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||
       !['playing', 'finished'].includes(game.phase) ||
       !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.turn) ||
+      !Array.isArray(game.history) ||
+      typeof game.historyComplete !== 'boolean' ||
       !Number.isInteger(game.selectedCount)) return false;
+
+  if (game.history.length > 0 || game.historyComplete) {
+    let expectedRows = game.historyComplete ? [...game.initialRows] : null;
+    let previousPlayer = null;
+    for (const move of game.history) {
+      if (expectedRows === null) {
+        if (!Array.isArray(move?.rowsBefore)) return false;
+        expectedRows = [...move.rowsBefore];
+      }
+      if (!move || typeof move !== 'object' ||
+          !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(move.player) ||
+          move.player === previousPlayer ||
+          !Number.isInteger(move.row) || move.row < 0 || move.row >= expectedRows.length ||
+          !Number.isInteger(move.count) || move.count < 1 || move.count > expectedRows[move.row] ||
+          !Array.isArray(move.rowsBefore) || move.rowsBefore.length !== expectedRows.length ||
+          !move.rowsBefore.every((n, index) =>
+            Number.isInteger(n) && n >= 0 && n <= game.initialRows[index]) ||
+          !move.rowsBefore.every((n, index) => n === expectedRows[index]) ||
+          expectedRows.every(n => n === 0)) return false;
+      expectedRows[move.row] -= move.count;
+      previousPlayer = move.player;
+    }
+    if (expectedRows === null || !expectedRows.every((n, index) => n === game.rows[index])) return false;
+    if (previousPlayer !== null) {
+      const expectedNext = previousPlayer === 'player1'
+        ? (game.mode === 'one' ? 'cpu' : 'player2')
+        : 'player1';
+      if ((game.phase === 'playing' && game.turn !== expectedNext) ||
+          (game.phase === 'finished' && game.turn !== previousPlayer)) return false;
+    }
+  }
 
   const remaining = game.rows.reduce((sum, n) => sum + n, 0);
   if (game.phase === 'finished') {
@@ -86,11 +119,36 @@ export function applyMove(game, row, count) {
   return {
     ...game, rows, selectedRow: null, selectedCount: 0,
     phase: finished ? 'finished' : 'playing',
-    winner: finished ? next : null, turn: finished ? game.turn : next
+    winner: finished ? next : null, turn: finished ? game.turn : next,
+    history: [...game.history, {
+      player: game.turn,
+      row,
+      count,
+      rowsBefore: [...game.rows]
+    }]
   };
 }
 
 export function confirmSelection(game) {
   if (game.turn === 'cpu' || game.selectedCount === 0) return game;
   return applyMove(game, game.selectedRow, game.selectedCount);
+}
+
+export function undoMoves(game, count = 1) {
+  if (count === 0) return game;
+  if (!Number.isInteger(count) || count < 1 || count > game.history.length) {
+    throw new Error('Invalid undo count');
+  }
+  const firstRemoved = game.history.length - count;
+  const move = game.history[firstRemoved];
+  return {
+    ...game,
+    rows: [...move.rowsBefore],
+    turn: move.player,
+    selectedRow: null,
+    selectedCount: 0,
+    phase: 'playing',
+    winner: null,
+    history: game.history.slice(0, firstRemoved)
+  };
 }

@@ -1,6 +1,6 @@
 import {
   BOARD_PRESETS, ROW_SIZES, MAX_ROWS, MAX_STICKS, boardPresetForRows,
-  newGame, selectStick, confirmSelection, applyMove
+  newGame, selectStick, confirmSelection, applyMove, undoMoves
 } from './game.mjs';
 import { randomMove, mediumMove, hardMove } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
@@ -14,6 +14,9 @@ const rowCount = document.querySelector('#row-count');
 const rowSettings = document.querySelector('#row-settings');
 const selectedBoardLabel = document.querySelector('#selected-board-label');
 const confirm = document.querySelector('#confirm');
+const gameTools = document.querySelector('#game-tools');
+const moveHistory = document.querySelector('#move-history');
+const undoButton = document.querySelector('#undo');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
@@ -65,6 +68,33 @@ function boardDescription(preset, sizes) {
   return `${label} (${sizes.join(', ')})`;
 }
 
+function undoMoveCount() {
+  if (!game || game.history.length === 0) return 0;
+  if (game.mode === 'two') return 1;
+  const humanMove = game.history.findLastIndex(move => move.player === 'player1');
+  return humanMove < 0 ? 0 : game.history.length - humanMove;
+}
+
+function renderMoveHistory() {
+  gameTools.hidden = !game || !['board-screen', 'result'].includes(screen);
+  moveHistory.replaceChildren();
+  const moves = game?.history ?? [];
+  if (moves.length === 0) {
+    const empty = document.createElement('li');
+    empty.className = 'empty-history';
+    empty.textContent = 'No moves yet.';
+    moveHistory.append(empty);
+  } else {
+    for (const move of moves) {
+      const item = document.createElement('li');
+      item.textContent =
+        `${playerName(move.player)} removed ${move.count} ${move.count === 1 ? 'stick' : 'sticks'} from row ${move.row + 1}.`;
+      moveHistory.append(item);
+    }
+  }
+  undoButton.disabled = undoMoveCount() === 0;
+}
+
 function setBoardPreset(preset, sizes = rowSizes) {
   const custom = preset === 'custom';
   presetInputs.forEach(input => { input.checked = input.value === preset; });
@@ -101,6 +131,7 @@ function scheduleCpu() {
 function render() {
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
   selectedBoardLabel.textContent = boardDescription(boardPreset, rowSizes);
+  renderMoveHistory();
   if (renderedScreen !== null && renderedScreen !== screen) {
     document.getElementById(screen).focus({ preventScroll: true });
   }
@@ -240,6 +271,18 @@ confirm.addEventListener('click', () => {
 document.addEventListener('click', event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action) return;
+  if (action === 'undo') {
+    const count = undoMoveCount();
+    if (count === 0) return;
+    cancelCpu();
+    game = undoMoves(game, count);
+    save();
+    screen = 'board-screen';
+    render();
+    feedback.textContent = `${count === 1 ? 'Undid the last move.' : 'Undid the last player and CPU moves.'} ${gameStatus()}`;
+    scheduleCpu();
+    return;
+  }
   if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
   if (action === 'menu' || action === 'quit') {
     cancelCpu();

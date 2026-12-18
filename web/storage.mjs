@@ -14,6 +14,9 @@ export function loadGame(storage) {
   if (game && game.version === 1) {
     game = { ...game, version: 2, initialRows: [...ROW_SIZES] };
   }
+  if (game && game.version === 2) {
+    game = { ...game, version: 3, history: [], historyComplete: false };
+  }
   if (!validGame(game)) throw new Error('The saved game contains invalid state.');
   return game;
 }
