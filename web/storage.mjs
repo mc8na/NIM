@@ -32,7 +32,17 @@ export function loadGame(storage) {
     game = { ...game, version: 5, rule: 'last-loses' };
   }
   if (game && game.version === 5) {
-    const initialTurn = game.history?.[0]?.player ?? game.turn;
+    let initialTurn;
+    if (game.history?.length > 0) {
+      initialTurn = game.history[0].player;
+    } else if (
+      game.mode === 'two' || game.historyComplete ||
+      game.rows.every((count, index) => count === game.initialRows[index])
+    ) {
+      initialTurn = game.turn;
+    } else {
+      initialTurn = null;
+    }
     game = {
       ...game,
       version: 6,

@@ -4,7 +4,9 @@ import {
 } from './game.mjs';
 import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
-import { emptyScores, loadScores, saveScores, recordResult, undoResult } from './scores.mjs';
+import {
+  SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoStoredResult
+} from './scores.mjs';
 
 const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
 const board = document.querySelector('#board');
@@ -95,25 +97,19 @@ function renderScores() {
 
 function recordFinishedResult() {
   if (!game || game.phase !== 'finished') return true;
-  const next = recordResult(scores, game);
-  if (next === scores) return true;
   try {
-    saveScores(window.localStorage, next);
-    scores = next;
+    scores = recordStoredResult(window.localStorage, game);
     return true;
   } catch (error) {
-    showWarning('This win could not be added to the score. It may be counted after the page is refreshed.', error);
+    showWarning('This win could not be added to the score. The finished game will remain saved so it can be retried.', error);
     return false;
   }
 }
 
 function undoFinishedResult() {
   if (!game || game.phase !== 'finished') return true;
-  const next = undoResult(scores, game);
-  if (next === scores) return true;
   try {
-    saveScores(window.localStorage, next);
-    scores = next;
+    scores = undoStoredResult(window.localStorage, game);
     return true;
   } catch (error) {
     showWarning('The score could not be updated, so this finished move was not undone.', error);
@@ -394,6 +390,7 @@ document.addEventListener('click', event => {
   }
   if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
   if (action === 'menu' || action === 'quit') {
+    if (game?.phase === 'finished' && !recordFinishedResult()) return;
     cancelCpu();
     game = null;
     difficulty = null;
@@ -415,12 +412,19 @@ document.addEventListener('click', event => {
   } else if (action === 'first' || action === 'second') {
     return start('one', action === 'first' ? 'player1' : 'cpu');
   } else if (action === 'new') {
-    recordFinishedResult();
+    if (!recordFinishedResult()) return;
     const mode = game.mode;
     const first = game.initialTurn;
     if (mode === 'one') difficulty = game.difficulty;
     learningMode = game.learningMode;
     rule = game.rule;
+    if (first === null) {
+      game = null;
+      clearSaved();
+      screen = 'order';
+      render();
+      return;
+    }
     return start(mode, first);
   }
   render();
@@ -428,6 +432,16 @@ document.addEventListener('click', event => {
 
 document.querySelector('#dismiss-warning').addEventListener('click', () => {
   warning.hidden = true;
+});
+
+window.addEventListener('storage', event => {
+  if (event.key !== SCORES_KEY) return;
+  try {
+    scores = loadScores(window.localStorage);
+    render();
+  } catch (error) {
+    showWarning('The updated scores could not be restored from another browser tab.', error);
+  }
 });
 
 try {

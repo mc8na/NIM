@@ -133,6 +133,29 @@ test('scores persist, avoid duplicate credits, support rematches, and reset', as
   await expect(page.locator('#score-two')).toHaveText('Player 1 0 - Player 2 0');
 });
 
+test('a score write failure retains the finished game for retry', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByRole('button', { name: 'Save board' }).click();
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'nim-scores-v1') throw new Error('Score write unavailable');
+      return original.call(this, key, value);
+    };
+  });
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not be added to the score');
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Player 2 wins!' })).toBeVisible();
+});
+
 test('local move history survives refresh and can undo one move', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();

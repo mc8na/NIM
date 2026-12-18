@@ -6,7 +6,9 @@ import {
 } from '../web/game.mjs';
 import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove, getHint } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
-import { emptyScores, loadScores, saveScores, recordResult, undoResult } from '../web/scores.mjs';
+import {
+  emptyScores, loadScores, saveScores, recordResult, undoResult, recordStoredResult
+} from '../web/scores.mjs';
 
 function randomSequence(...values) {
   let index = 0;
@@ -326,6 +328,40 @@ test('scores are stored by mode, credited once, and reversible after undo', () =
   assert.deepEqual(loadScores(store), scores);
   store.setItem('nim-scores-v1', JSON.stringify({ ...scores, one: { player1: -1, cpu: 0 } }));
   assert.throws(() => loadScores(store), /invalid data/);
+});
+
+test('scores retain independently recorded games from separate stale snapshots', () => {
+  const store = storage();
+  const first = applyMove(newGame('two', null, 'player1', [1]), 0, 1);
+  const second = applyMove(newGame('two', null, 'player1', [1]), 0, 1);
+  recordStoredResult(store, first);
+  const mergedAfterSecond = recordStoredResult(store, second);
+
+  assert.deepEqual(mergedAfterSecond.two, { player1: 0, player2: 2 });
+  assert.equal(recordResult(mergedAfterSecond, first), mergedAfterSecond);
+  assert.deepEqual(undoResult(mergedAfterSecond, first).two, { player1: 0, player2: 1 });
+});
+
+test('legacy saves with incomplete history do not invent a rematch starting player', () => {
+  const store = storage();
+  store.setItem(STORAGE_KEY, JSON.stringify({
+    version: 5,
+    mode: 'one',
+    difficulty: 'easy',
+    learningMode: false,
+    rule: 'last-loses',
+    initialRows: [1, 3],
+    rows: [0, 2],
+    turn: 'cpu',
+    selectedRow: null,
+    selectedCount: 0,
+    phase: 'playing',
+    winner: null,
+    history: [],
+    historyComplete: false
+  }));
+
+  assert.equal(loadGame(store).initialTurn, null);
 });
 
 test('saved games restore selections and CPU turns; invalid or unavailable storage is reported', () => {

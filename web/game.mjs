@@ -55,7 +55,9 @@ export function validGame(game) {
       !Array.isArray(game.rows) || game.rows.length !== game.initialRows.length ||
       !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||
       !['playing', 'finished'].includes(game.phase) ||
-      !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.initialTurn) ||
+      !(game.initialTurn === null
+        ? game.mode === 'one' && !game.historyComplete
+        : ['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.initialTurn)) ||
       !['player1', game.mode === 'one' ? 'cpu' : 'player2'].includes(game.turn) ||
       !Array.isArray(game.history) ||
       typeof game.historyComplete !== 'boolean' ||
