@@ -1,6 +1,6 @@
 # NIM
 
-A web-only Nim game; there is no iPhone app. Play against another person
+A web-only Nim game. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 sticks from right to left in one row, then press the arrow. Whoever takes the
 last stick loses by default; the main menu also offers a last-stick-wins
