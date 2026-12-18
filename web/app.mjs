@@ -8,7 +8,7 @@ import {
   SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoStoredResult
 } from './scores.mjs';
 
-const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
+const screens = ['menu', 'instructions', 'board-settings', 'board-screen', 'result'];
 const board = document.querySelector('#board');
 const boardForm = document.querySelector('#board-form');
 const presetInputs = [...document.querySelectorAll('input[name="board-preset"]')];
@@ -16,14 +16,13 @@ const ruleInputs = [...document.querySelectorAll('input[name="game-rule"]')];
 const customBoardSettings = document.querySelector('#custom-board-settings');
 const rowCount = document.querySelector('#row-count');
 const rowSettings = document.querySelector('#row-settings');
-const selectedBoardLabel = document.querySelector('#selected-board-label');
+const onePlayerSettings = document.querySelector('#one-player-settings');
 const confirm = document.querySelector('#confirm');
 const gameTools = document.querySelector('#game-tools');
 const moveHistory = document.querySelector('#move-history');
 const undoButton = document.querySelector('#undo');
 const hintButton = document.querySelector('#hint');
 const hintOutput = document.querySelector('#hint-output');
-const learningModeToggle = document.querySelector('#learning-mode');
 const onePlayerScore = document.querySelector('#score-one');
 const twoPlayerScore = document.querySelector('#score-two');
 const resultScore = document.querySelector('#result-score');
@@ -33,13 +32,14 @@ const feedback = document.querySelector('#game-feedback');
 let screen = 'menu';
 let renderedScreen = null;
 let game = null;
+let setupMode = null;
 let difficulty = null;
 let rowSizes = [...ROW_SIZES];
 let boardPreset = 'classic';
-let learningMode = false;
 let rule = 'last-loses';
 let scores = emptyScores();
-let cpuTimer = null;
+let cpuTimers = [];
+let cpuPreview = null;
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -64,16 +64,25 @@ function clearSaved() {
 }
 
 function cancelCpu() {
-  if (cpuTimer !== null) window.clearTimeout(cpuTimer);
-  cpuTimer = null;
+  for (const timer of cpuTimers) window.clearTimeout(timer);
+  cpuTimers = [];
+  cpuPreview = null;
 }
 
 function playerName(player) {
-  return player === 'cpu' ? 'CPU' : player === 'player1' ? 'Player 1' : 'Player 2';
+  return player === 'cpu' ? 'CPU' : player === 'player1'
+    ? (game?.mode === 'one' ? 'You' : 'Player 1') : 'Player 2';
+}
+
+function winnerMessage() {
+  return game.mode === 'one' && game.winner === 'player1'
+    ? 'You win!' : `${playerName(game.winner)} wins!`;
 }
 
 function gameStatus() {
-  return game.phase === 'finished' ? `${playerName(game.winner)} wins!` : `${playerName(game.turn)}'s turn.`;
+  if (game.phase === 'finished') return winnerMessage();
+  return game.mode === 'one' && game.turn === 'player1'
+    ? 'Your turn.' : `${playerName(game.turn)}'s turn.`;
 }
 
 function boardDescription(preset, sizes) {
@@ -86,12 +95,11 @@ function ruleDescription(value) {
 }
 
 function renderScores() {
-  onePlayerScore.textContent = `Player 1 ${scores.one.player1} - CPU ${scores.one.cpu}`;
-  twoPlayerScore.textContent = `Player 1 ${scores.two.player1} - Player 2 ${scores.two.player2}`;
+  const wins = count => `${count} ${count === 1 ? 'win' : 'wins'}`;
+  onePlayerScore.textContent = `You: ${wins(scores.one.player1)} · CPU: ${wins(scores.one.cpu)}`;
+  twoPlayerScore.textContent = `Player 1: ${wins(scores.two.player1)} · Player 2: ${wins(scores.two.player2)}`;
   resultScore.textContent = game
-    ? game.mode === 'one'
-      ? `Score: Player 1 ${scores.one.player1} - CPU ${scores.one.cpu}`
-      : `Score: Player 1 ${scores.two.player1} - Player 2 ${scores.two.player2}`
+    ? `Win record: ${game.mode === 'one' ? onePlayerScore.textContent : twoPlayerScore.textContent}`
     : '';
 }
 
@@ -142,12 +150,11 @@ function renderMoveHistory() {
     }
   }
   undoButton.disabled = undoMoveCount() === 0;
-  learningModeToggle.checked = learningMode;
   ruleInputs.forEach(input => { input.checked = input.value === rule; });
-  hintButton.hidden = !learningMode || screen !== 'board-screen';
-  hintButton.disabled = !learningMode || !game || game.phase !== 'playing' ||
+  hintButton.hidden = screen !== 'board-screen';
+  hintButton.disabled = !game || game.phase !== 'playing' ||
     game.turn === 'cpu' || screen !== 'board-screen';
-  hintOutput.hidden = !learningMode || hintOutput.textContent === '';
+  hintOutput.hidden = hintOutput.textContent === '' || screen !== 'board-screen';
   document.querySelector('#game-rule-label').textContent = game ? `Rule: ${ruleDescription(game.rule)}` : '';
   document.querySelector('#result-rule-label').textContent = game ? `Rule: ${ruleDescription(game.rule)}` : '';
 }
@@ -170,45 +177,70 @@ function announceMove(player, row, count) {
 function scheduleCpu() {
   cancelCpu();
   if (screen !== 'board-screen' || game.phase !== 'playing' || game.turn !== 'cpu') return;
-  cpuTimer = window.setTimeout(() => {
-    cpuTimer = null;
+  const move = game.difficulty === 'easy'
+    ? randomMove(game.rows)
+    : game.difficulty === 'medium'
+      ? mediumMove(game.rows, Math.random, game.rule)
+      : hardMove(game.rows, Math.random, game.rule);
+  cpuPreview = { row: move.row, count: 0 };
+  for (let count = 1; count <= move.count; count++) {
+    cpuTimers.push(window.setTimeout(() => {
+      cpuPreview.count = count;
+      if (count === 1) feedback.textContent = `CPU is selecting sticks from row ${move.row + 1}.`;
+      render();
+      const stick = board.querySelector(`button[data-row="${move.row}"][data-index="${game.rows[move.row] - count}"]`);
+      const boardBounds = board.getBoundingClientRect();
+      const stickBounds = stick.getBoundingClientRect();
+      const labelWidth = stick.parentElement.querySelector('.row-label').offsetWidth;
+      if (stickBounds.right > boardBounds.right) board.scrollLeft += stickBounds.right - boardBounds.right;
+      else if (stickBounds.left < boardBounds.left + labelWidth) {
+        board.scrollLeft -= boardBounds.left + labelWidth - stickBounds.left;
+      }
+    }, 400 + (count - 1) * 200));
+  }
+  const lastSelectionTime = 400 + (move.count - 1) * 200;
+  cpuTimers.push(window.setTimeout(() => {
+    feedback.textContent = 'CPU is ending its turn.';
+  }, lastSelectionTime + 700));
+  cpuTimers.push(window.setTimeout(() => {
+    cancelCpu();
     hintOutput.textContent = '';
-    const move = game.difficulty === 'easy'
-      ? randomMove(game.rows)
-      : game.difficulty === 'medium'
-        ? mediumMove(game.rows, Math.random, game.rule)
-        : hardMove(game.rows, Math.random, game.rule);
     game = applyMove(game, move.row, move.count);
     save();
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
     recordFinishedResult();
     render();
     announceMove('cpu', move.row, move.count);
-  }, 2000);
+  }, lastSelectionTime + 1100));
 }
 
 function render() {
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
   renderScores();
-  selectedBoardLabel.textContent = boardDescription(boardPreset, rowSizes);
+  onePlayerSettings.hidden = setupMode !== 'one';
+  boardForm.querySelector('input[name="first-player"]').required = setupMode === 'one';
   renderMoveHistory();
   if (renderedScreen !== null && renderedScreen !== screen) {
     document.getElementById(screen).focus({ preventScroll: true });
   }
   renderedScreen = screen;
   if (!game) return;
-  document.querySelector('#turn').textContent = playerName(game.turn);
+  document.querySelector('#turn').textContent = game.mode === 'one'
+    ? (game.turn === 'player1' ? 'Your turn' : "CPU's turn")
+    : playerName(game.turn);
   document.querySelector('#game-board-label').textContent =
     `Board: ${boardDescription(boardPreset, game.initialRows)}`;
-  document.querySelector('#winner').textContent = game.winner ? `${playerName(game.winner)} wins!` : '';
+  document.querySelector('#winner').textContent = game.winner ? winnerMessage() : '';
   for (const button of board.querySelectorAll('button')) {
     const row = Number(button.dataset.row);
     const index = Number(button.dataset.index);
     const removed = index >= game.rows[row];
-    const selected = row === game.selectedRow && index >= game.rows[row] - game.selectedCount && !removed;
+    const selectedRow = cpuPreview?.row ?? game.selectedRow;
+    const selectedCount = cpuPreview?.count ?? game.selectedCount;
+    const selected = row === selectedRow && index >= game.rows[row] - selectedCount && !removed;
     button.classList.toggle('removed', removed);
     button.classList.toggle('selected', selected);
-    button.disabled = removed || game.turn === 'cpu' || game.phase !== 'playing';
+    button.disabled = selectStick(game, row, index) === game;
     button.setAttribute('aria-pressed', String(selected));
   }
   confirm.disabled = game.selectedCount === 0 || game.turn === 'cpu' || game.phase !== 'playing';
@@ -217,7 +249,7 @@ function render() {
 function start(mode, first = 'player1') {
   cancelCpu();
   hintOutput.textContent = '';
-  game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes, learningMode, rule);
+  game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes, true, rule);
   buildBoard(game.initialRows);
   screen = 'board-screen';
   save();
@@ -235,6 +267,11 @@ function buildBoard(sizes) {
     rowElement.className = 'row';
     rowElement.setAttribute('role', 'group');
     rowElement.setAttribute('aria-label', `Row ${row + 1}`);
+    const rowLabel = document.createElement('span');
+    rowLabel.className = 'row-label';
+    rowLabel.textContent = `Row ${row + 1}`;
+    rowLabel.setAttribute('aria-hidden', 'true');
+    rowElement.append(rowLabel);
     for (let index = 0; index < columns; index++) {
       if (index >= sizes[row]) {
         const spacer = document.createElement('span');
@@ -297,18 +334,11 @@ boardForm.addEventListener('submit', event => {
   rowSizes = selectedPreset === 'custom'
     ? [...rowSettings.querySelectorAll('input')].map(input => Number(input.value))
     : [...BOARD_PRESETS[selectedPreset]];
-  screen = 'menu';
-  render();
-});
-
-learningModeToggle.addEventListener('change', () => {
-  learningMode = learningModeToggle.checked;
-  hintOutput.textContent = '';
-  if (game) {
-    game = { ...game, learningMode };
-    save();
+  if (setupMode === 'one') {
+    difficulty = boardForm.elements.namedItem('difficulty').value;
+    return start('one', boardForm.elements.namedItem('first-player').value);
   }
-  render();
+  start('two');
 });
 
 for (const input of ruleInputs) {
@@ -367,7 +397,7 @@ document.addEventListener('click', event => {
     return;
   }
   if (action === 'hint') {
-    if (!learningMode || !game || game.phase !== 'playing' ||
+    if (!game || game.phase !== 'playing' ||
         game.turn === 'cpu' || screen !== 'board-screen') return;
     const hint = getHint(game.rows, Math.random, game.rule);
     hintOutput.textContent =
@@ -393,35 +423,39 @@ document.addEventListener('click', event => {
     if (game?.phase === 'finished' && !recordFinishedResult()) return;
     cancelCpu();
     game = null;
+    setupMode = null;
     difficulty = null;
     hintOutput.textContent = '';
     clearSaved();
     feedback.textContent = '';
     screen = 'menu';
   } else if (action === 'instructions') screen = 'instructions';
-  else if (action === 'board-settings') {
-    setBoardPreset(boardPreset);
+  else if (action === 'one' || action === 'two') {
+    setupMode = action;
+    if (action === 'one') {
+      boardForm.elements.namedItem('difficulty').value = 'easy';
+      boardForm.elements.namedItem('first-player').value = 'player1';
+      setBoardPreset('classic', ROW_SIZES);
+    } else {
+      setBoardPreset(boardPreset);
+    }
     screen = 'board-settings';
   }
-  else if (action === 'one') screen = 'difficulty';
-  else if (action === 'back-difficulty') screen = 'difficulty';
-  else if (action === 'two') return start('two');
-  else if (action === 'easy' || action === 'medium' || action === 'hard') {
-    difficulty = action;
-    screen = 'order';
-  } else if (action === 'first' || action === 'second') {
-    return start('one', action === 'first' ? 'player1' : 'cpu');
-  } else if (action === 'new') {
+  else if (action === 'new') {
     if (!recordFinishedResult()) return;
     const mode = game.mode;
     const first = game.initialTurn;
+    setupMode = mode;
     if (mode === 'one') difficulty = game.difficulty;
-    learningMode = game.learningMode;
     rule = game.rule;
     if (first === null) {
       game = null;
       clearSaved();
-      screen = 'order';
+      setBoardPreset(boardPreset);
+      boardForm.elements.namedItem('difficulty').value = difficulty;
+      for (const input of boardForm.querySelectorAll('input[name="first-player"]')) input.checked = false;
+      feedback.textContent = 'Choose who plays first for your rematch.';
+      screen = 'board-settings';
       render();
       return;
     }
@@ -449,7 +483,6 @@ try {
   if (game) {
     difficulty = game.difficulty;
     rowSizes = [...game.initialRows];
-    learningMode = game.learningMode;
     rule = game.rule;
     boardPreset = boardPresetForRows(rowSizes);
     buildBoard(game.initialRows);

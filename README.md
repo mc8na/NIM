@@ -12,23 +12,25 @@ otherwise makes a random legal move. Easy mode and the other CPU fallbacks
 choose a nonempty row uniformly, then choose how many sticks to remove
 uniformly within that row.
 
-Choose **Board settings** on the main menu to use the Classic (1, 3, 5, 7)
+After choosing **1 Player** or **2 Player**, select the Classic (1, 3, 5, 7)
 layout, the Quick (1, 2, 3) layout, or a Custom layout with 1 to 8 rows and
-1 to 12 sticks per row. The selected board is displayed in the menu and
-during play, and is reused for new games during the current session. A
-restored game also restores its starting board. Wider boards can be scrolled
-horizontally.
+1 to 12 sticks per row. One-player setup also offers difficulty and turn order
+on the same screen, defaulting to Classic, Easy, and Play first. Two-player
+setup reuses the most recently played board during the current session. The
+selected board is displayed during play, and a restored game restores its
+starting board. Wider boards can be scrolled horizontally.
 Use **Back** to revisit setup screens, or **Quit game** to return to the menu.
 Quitting requires confirmation and removes the saved game.
-Selected sticks are bold and underlined as well as colored. Moves and results
+Selectable sticks are highlighted, and each row is labeled. Selected sticks
+are bold and underlined as well as colored. The CPU shows its selections and
+announces its turn ending before removing sticks. Moves and results
 are displayed and announced to assistive technology; the game can be played
 with a keyboard. Confirmed moves appear in a move history and can be undone.
 Local two-player games undo one move at a time. Against the CPU, undo restores
 the latest human move and its following CPU response together when present;
 undoing before a pending CPU response is made only restores the human move.
-Enable **Learning mode** to show a hint control during human turns. A hint
-suggests one legal move and explains the strategy without changing the board;
-the mode and current game are restored together after a refresh.
+A hint is available during every human turn. It suggests one legal move and
+explains the strategy without changing the board, including in restored games.
 Wins are tracked locally in separate one-player and two-player scoreboards.
 Use **Rematch** to reuse the completed game's settings, or **Reset statistics**
 on the main menu to clear both scoreboards.
