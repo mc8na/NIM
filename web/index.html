@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>NIM</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <main class="app">
+    <h1>NIM</h1>
+    <div id="storage-warning" class="warning" role="alert" hidden>
+      <span id="storage-message"></span>
+      <button id="dismiss-warning" class="small-button" type="button">Dismiss</button>
+    </div>
+
+    <section id="menu" class="screen" aria-label="Main menu">
+      <button type="button" data-action="instructions">Gameplay</button>
+      <button type="button" data-action="one">1 Player</button>
+      <button type="button" data-action="two">2 Player</button>
+    </section>
+
+    <section id="instructions" class="screen" aria-label="Gameplay instructions" hidden>
+      <p>On your turn select, from right to left, one or more sticks from a single row. Then press the arrow button to remove the selected sticks from the board and pass control to your opponent. Whoever removes the last stick from the board loses!</p>
+      <button type="button" data-action="menu">Back</button>
+    </section>
+
+    <section id="difficulty" class="screen" aria-label="Difficulty" hidden>
+      <h2>Difficulty</h2>
+      <button type="button" data-action="easy">Easy</button>
+      <button type="button" data-action="hard">Hard</button>
+    </section>
+
+    <section id="order" class="screen" aria-label="Choose who plays first" hidden>
+      <h2>Play first or second?</h2>
+      <button type="button" data-action="first">First</button>
+      <button type="button" data-action="second">Second</button>
+    </section>
+
+    <section id="board-screen" class="screen board-screen" aria-label="Game board" hidden>
+      <h2 id="turn" aria-live="polite"></h2>
+      <p id="board-help" class="visually-hidden">Select sticks from right to left in one row. Select the leftmost selected stick again to deselect it. Press the arrow to end your turn.</p>
+      <div id="board" class="board" aria-describedby="board-help"></div>
+      <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" disabled>&gt;&gt;</button>
+    </section>
+
+    <section id="result" class="screen" aria-label="Game over" hidden>
+      <h2 id="winner" aria-live="polite"></h2>
+      <button type="button" data-action="new">New game</button>
+      <button type="button" data-action="menu">Main menu</button>
+    </section>
+  </main>
+</body>
+</html>

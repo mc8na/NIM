@@ -1,0 +1,25 @@
+import { validGame } from './game.mjs';
+
+export const STORAGE_KEY = 'nim-game-v1';
+
+export function loadGame(storage) {
+  const saved = storage.getItem(STORAGE_KEY);
+  if (saved === null) return null;
+  let game;
+  try {
+    game = JSON.parse(saved);
+  } catch (error) {
+    throw new Error('The saved game is not valid JSON.', { cause: error });
+  }
+  if (!validGame(game)) throw new Error('The saved game contains invalid state.');
+  return game;
+}
+
+export function saveGame(storage, game) {
+  if (!validGame(game)) throw new Error('Cannot save invalid game state.');
+  storage.setItem(STORAGE_KEY, JSON.stringify(game));
+}
+
+export function clearGame(storage) {
+  storage.removeItem(STORAGE_KEY);
+}
