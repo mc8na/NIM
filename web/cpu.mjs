@@ -62,3 +62,30 @@ export function mediumMove(rows, random = Math.random) {
   }
   return randomMove(rows, random);
 }
+
+export function getHint(rows, random = Math.random) {
+  validateBoard(rows);
+  const moves = winningMoves(rows);
+  if (moves.length === 0) {
+    return {
+      ...randomMove(rows, random),
+      winning: false,
+      explanation: 'No forced winning move is available from this position, so this is a legal move chosen at random.'
+    };
+  }
+
+  const move = moves[randomInt(0, moves.length - 1, random)];
+  const largeRows = rows.filter(n => n > 1).length;
+  let explanation;
+  if (largeRows === 0) {
+    explanation =
+      'Taking one stick leaves an odd number of one-stick rows, which is a winning pattern when the last stick loses.';
+  } else if (largeRows === 1) {
+    explanation =
+      'Reducing this row leaves an odd number of one-stick rows, putting the opponent in a losing endgame.';
+  } else {
+    explanation =
+      'This move makes the nim-sum zero, leaving the opponent without a forced winning move.';
+  }
+  return { ...move, winning: true, explanation };
+}

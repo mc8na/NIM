@@ -18,25 +18,27 @@ export function boardPresetForRows(rows) {
   return match?.[0] ?? 'custom';
 }
 
-export function newGame(mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES) {
+export function newGame(mode, difficulty = null, first = 'player1', rowSizes = ROW_SIZES, learningMode = false) {
   if (!['one', 'two'].includes(mode) ||
       (mode === 'one' && !['easy', 'medium', 'hard'].includes(difficulty)) ||
       (mode === 'two' && difficulty !== null) ||
       !['player1', 'cpu'].includes(first) ||
-      (mode === 'two' && first !== 'player1') || !validRowSizes(rowSizes)) {
+      (mode === 'two' && first !== 'player1') || !validRowSizes(rowSizes) ||
+      typeof learningMode !== 'boolean') {
     throw new Error('Invalid game settings');
   }
   return {
-    version: 3, mode, difficulty, initialRows: [...rowSizes], rows: [...rowSizes],
+    version: 4, mode, difficulty, learningMode, initialRows: [...rowSizes], rows: [...rowSizes],
     turn: first, selectedRow: null, selectedCount: 0,
     phase: 'playing', winner: null, history: [], historyComplete: true
   };
 }
 
 export function validGame(game) {
-  if (!game || typeof game !== 'object' || game.version !== 3 ||
+  if (!game || typeof game !== 'object' || game.version !== 4 ||
       !['one', 'two'].includes(game.mode) ||
       (game.mode === 'one' ? !['easy', 'medium', 'hard'].includes(game.difficulty) : game.difficulty !== null) ||
+      typeof game.learningMode !== 'boolean' ||
       !validRowSizes(game.initialRows) ||
       !Array.isArray(game.rows) || game.rows.length !== game.initialRows.length ||
       !Array.from(game.rows).every((n, i) => Number.isInteger(n) && n >= 0 && n <= game.initialRows[i]) ||

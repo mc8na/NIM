@@ -65,6 +65,28 @@ test('medium difficulty is selectable and starts a CPU game', async ({ page }) =
     .toBe('medium');
 });
 
+test('learning mode provides an explained hint without applying it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: 'Get a hint' })).toBeHidden();
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('2');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByLabel('Row 2 sticks').fill('2');
+  await page.getByRole('button', { name: 'Save board' }).click();
+  await page.getByRole('checkbox', { name: /Learning mode/ }).check();
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Get a hint' }).click();
+  await expect(page.locator('#hint-output')).toHaveText(
+    /Try taking 2 sticks from row 2\..*odd number of one-stick rows/
+  );
+  await expect(page.getByRole('button', { name: 'Row 2, stick 2' }))
+    .toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: /Learning mode/ })).toBeChecked();
+  await expect(page.getByRole('button', { name: 'Get a hint' })).toBeVisible();
+});
+
 test('local move history survives refresh and can undo one move', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Board settings' }).click();
@@ -273,7 +295,7 @@ test('legacy saved games restore and upgrade after a move', async ({ page }) => 
   await expect(page.getByRole('button', { name: 'Row 4, stick 6' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await expect(page.locator('#turn')).toHaveText('Player 1');
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).version)).toBe(3);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).version)).toBe(4);
 });
 
 test('storage failures are reported without preventing play', async ({ page }) => {

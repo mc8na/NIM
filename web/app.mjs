@@ -2,7 +2,7 @@ import {
   BOARD_PRESETS, ROW_SIZES, MAX_ROWS, MAX_STICKS, boardPresetForRows,
   newGame, selectStick, confirmSelection, applyMove, undoMoves
 } from './game.mjs';
-import { randomMove, mediumMove, hardMove } from './cpu.mjs';
+import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 
 const screens = ['menu', 'instructions', 'board-settings', 'difficulty', 'order', 'board-screen', 'result'];
@@ -17,6 +17,9 @@ const confirm = document.querySelector('#confirm');
 const gameTools = document.querySelector('#game-tools');
 const moveHistory = document.querySelector('#move-history');
 const undoButton = document.querySelector('#undo');
+const hintButton = document.querySelector('#hint');
+const hintOutput = document.querySelector('#hint-output');
+const learningModeToggle = document.querySelector('#learning-mode');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
@@ -26,6 +29,7 @@ let game = null;
 let difficulty = null;
 let rowSizes = [...ROW_SIZES];
 let boardPreset = 'classic';
+let learningMode = false;
 let cpuTimer = null;
 
 function showWarning(message, error) {
@@ -93,6 +97,11 @@ function renderMoveHistory() {
     }
   }
   undoButton.disabled = undoMoveCount() === 0;
+  learningModeToggle.checked = learningMode;
+  hintButton.hidden = !learningMode || screen !== 'board-screen';
+  hintButton.disabled = !learningMode || !game || game.phase !== 'playing' ||
+    game.turn === 'cpu' || screen !== 'board-screen';
+  hintOutput.hidden = !learningMode || hintOutput.textContent === '';
 }
 
 function setBoardPreset(preset, sizes = rowSizes) {
@@ -115,6 +124,7 @@ function scheduleCpu() {
   if (screen !== 'board-screen' || game.phase !== 'playing' || game.turn !== 'cpu') return;
   cpuTimer = window.setTimeout(() => {
     cpuTimer = null;
+    hintOutput.textContent = '';
     const move = game.difficulty === 'easy'
       ? randomMove(game.rows)
       : game.difficulty === 'medium'
@@ -156,7 +166,8 @@ function render() {
 
 function start(mode, first = 'player1') {
   cancelCpu();
-  game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes);
+  hintOutput.textContent = '';
+  game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes, learningMode);
   buildBoard(game.initialRows);
   screen = 'board-screen';
   save();
@@ -240,12 +251,23 @@ boardForm.addEventListener('submit', event => {
   render();
 });
 
+learningModeToggle.addEventListener('change', () => {
+  learningMode = learningModeToggle.checked;
+  hintOutput.textContent = '';
+  if (game) {
+    game = { ...game, learningMode };
+    save();
+  }
+  render();
+});
+
 board.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || !game) return;
   const next = selectStick(game, Number(button.dataset.row), Number(button.dataset.index));
   if (next !== game) {
     game = next;
+    hintOutput.textContent = '';
     save();
     render();
   }
@@ -259,6 +281,7 @@ confirm.addEventListener('click', () => {
   const hadFocus = document.activeElement === confirm;
   const next = confirmSelection(game);
   if (next === game) return;
+  hintOutput.textContent = '';
   game = next;
   save();
   screen = game.phase === 'finished' ? 'result' : 'board-screen';
@@ -275,6 +298,7 @@ document.addEventListener('click', event => {
     const count = undoMoveCount();
     if (count === 0) return;
     cancelCpu();
+    hintOutput.textContent = '';
     game = undoMoves(game, count);
     save();
     screen = 'board-screen';
@@ -283,11 +307,21 @@ document.addEventListener('click', event => {
     scheduleCpu();
     return;
   }
+  if (action === 'hint') {
+    if (!learningMode || !game || game.phase !== 'playing' ||
+        game.turn === 'cpu' || screen !== 'board-screen') return;
+    const hint = getHint(game.rows);
+    hintOutput.textContent =
+      `Try taking ${hint.count} ${hint.count === 1 ? 'stick' : 'sticks'} from row ${hint.row + 1}. ${hint.explanation}`;
+    render();
+    return;
+  }
   if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
   if (action === 'menu' || action === 'quit') {
     cancelCpu();
     game = null;
     difficulty = null;
+    hintOutput.textContent = '';
     clearSaved();
     feedback.textContent = '';
     screen = 'menu';
@@ -324,6 +358,7 @@ try {
   if (game) {
     difficulty = game.difficulty;
     rowSizes = [...game.initialRows];
+    learningMode = game.learningMode;
     boardPreset = boardPresetForRows(rowSizes);
     buildBoard(game.initialRows);
     screen = game.phase === 'finished' ? 'result' : 'board-screen';

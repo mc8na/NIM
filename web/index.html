@@ -16,6 +16,11 @@
       <button id="dismiss-warning" class="small-button" type="button">Dismiss</button>
     </div>
     <p id="game-feedback" class="game-feedback" role="status" aria-atomic="true"></p>
+    <label class="learning-mode-toggle">
+      <input id="learning-mode" type="checkbox">
+      Learning mode
+      <small>Enable hints and strategy explanations</small>
+    </label>
 
     <section id="menu" class="screen" aria-label="Main menu" tabindex="-1">
       <p class="selected-board">Selected board: <strong id="selected-board-label"></strong></p>
@@ -90,6 +95,8 @@
 
     <aside id="game-tools" class="game-tools" aria-label="Move history" hidden>
       <button id="undo" class="small-button" type="button" data-action="undo" disabled>Undo move</button>
+      <button id="hint" class="small-button" type="button" data-action="hint" hidden>Get a hint</button>
+      <p id="hint-output" class="hint-output" role="status" aria-atomic="true" hidden></p>
       <h2>Move history</h2>
       <ol id="move-history" class="move-history"></ol>
     </aside>

@@ -4,7 +4,7 @@ import {
   BOARD_PRESETS, MAX_ROWS, MAX_STICKS, boardPresetForRows,
   newGame, validGame, selectStick, confirmSelection, applyMove, undoMoves
 } from '../web/game.mjs';
-import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove } from '../web/cpu.mjs';
+import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove, getHint } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
 
 function randomSequence(...values) {
@@ -106,6 +106,7 @@ test('CPU and human last moves award the other player', () => {
   assert.deepEqual(newGame('one', 'hard', 'cpu').rows, [1, 3, 5, 7]);
   assert.equal(newGame('one', 'medium').difficulty, 'medium');
   assert.ok(validGame(newGame('one', 'medium')));
+  assert.equal(newGame('two', null, 'player1', BOARD_PRESETS.quick, true).learningMode, true);
 });
 
 test('custom boards validate their starting layout and support moves in any row', () => {
@@ -207,6 +208,21 @@ test('medium mode sometimes selects a winning move and otherwise moves randomly'
   assert.throws(() => mediumMove([MAX_STICKS + 1]), /Invalid CPU board/);
 });
 
+test('learning hints explain winning moves and identify random fallbacks', () => {
+  const winning = getHint([1, 2], randomSequence(0));
+  assert.equal(winning.row, 1);
+  assert.equal(winning.count, 2);
+  assert.equal(winning.winning, true);
+  assert.match(winning.explanation, /odd number of one-stick rows/);
+  const fallback = getHint([1], randomSequence(0, 0));
+  assert.deepEqual(
+    { row: fallback.row, count: fallback.count, winning: fallback.winning },
+    { row: 0, count: 1, winning: false }
+  );
+  assert.match(fallback.explanation, /No forced winning move/);
+  assert.throws(() => getHint([0, 0]), /No legal/);
+});
+
 test('hard mode finds every winning move on varied boards using misere rules', () => {
   const memo = new Map();
   function isWinning(rows) {
@@ -262,13 +278,15 @@ test('saved classic games migrate and custom layouts survive save and restore', 
   const original = selectStick(newGame('one', 'hard'), 3, 6);
   const { initialRows, ...oldGame } = original;
   store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1 }));
-  assert.deepEqual(loadGame(store), { ...original, historyComplete: false });
+  assert.deepEqual(loadGame(store), {
+    ...original, version: 4, historyComplete: false, learningMode: false
+  });
   store.setItem(STORAGE_KEY, JSON.stringify({ ...oldGame, version: 1, rows: [1, 3, 5, 8] }));
   assert.throws(() => loadGame(store), /invalid state/);
   const custom = applyMove(newGame('one', 'hard', 'cpu', [12, 2, 1, 3, 5]), 4, 3);
   saveGame(store, custom);
   assert.deepEqual(loadGame(store), custom);
-  assert.equal(loadGame(store).version, 3);
+  assert.equal(loadGame(store).version, 4);
 });
 
 test('saved games restore selections and CPU turns; invalid or unavailable storage is reported', () => {

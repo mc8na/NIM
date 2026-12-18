@@ -102,6 +102,9 @@ button:disabled { cursor: default; }
 
 .game-feedback { margin: 0 0 12px; line-height: 1.4; }
 .game-feedback:empty { margin: 0; }
+.learning-mode-toggle { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 8px; max-width: 300px; margin: 0 auto 18px; text-align: left; cursor: pointer; }
+.learning-mode-toggle input { grid-row: 1 / span 2; }
+.learning-mode-toggle small { color: #555; }
 .selected-board { margin: -6px 0 0; font-size: 15px; }
 #board-form, #row-settings { display: grid; gap: 10px; }
 #board-form { width: min(100%, 300px); }
@@ -118,6 +121,7 @@ button:disabled { cursor: default; }
 .game-tools { margin-top: 18px; padding-top: 16px; border-top: 1px solid #d9dde5; }
 .game-tools h2 { margin-top: 8px; font-size: 18px; }
 .game-tools .small-button { margin: 0; }
+.hint-output { max-width: 360px; margin: 12px auto 0; padding: 10px; border-radius: 8px; background: #eef3ff; line-height: 1.45; }
 .move-history { max-height: 180px; margin: 12px 0 0; padding-left: 30px; overflow-y: auto; text-align: left; line-height: 1.5; }
 .empty-history { color: #666; list-style: none; margin-left: -20px; }
 

@@ -24,6 +24,9 @@ with a keyboard. Confirmed moves appear in a move history and can be undone.
 Local two-player games undo one move at a time. Against the CPU, undo restores
 the latest human move and its following CPU response together when present;
 undoing before a pending CPU response is made only restores the human move.
+Enable **Learning mode** to show a hint control during human turns. A hint
+suggests one legal move and explains the strategy without changing the board;
+the mode and current game are restored together after a refresh.
 
 ## Run locally
 
