@@ -1,6 +1,6 @@
 # NIM
 
-A browser version of the original iOS Nim game. Play against another person
+A web-only Nim game. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 any stick to select it and all sticks to its right in one row, then press
 **End turn**. Extend a selection one stick at a time to the left; click the
@@ -54,7 +54,7 @@ No dependencies or build step are needed. From the repository root, run:
 python3 -m http.server 8000 --directory web
 ```
 
-Open <http://localhost:8000/>. The original iOS project remains in `NIM2.0/`.
+Open <http://localhost:8000/>.
 
 ## Publish
 
