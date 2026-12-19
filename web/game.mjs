@@ -1,6 +1,6 @@
 export const BOARD_PRESETS = Object.freeze({
   classic: Object.freeze([1, 3, 5, 7]),
-  quick: Object.freeze([1, 2, 3])
+  short: Object.freeze([1, 3, 5])
 });
 export const ROW_SIZES = BOARD_PRESETS.classic;
 export const MAX_ROWS = 8;
@@ -114,6 +114,9 @@ export function selectStick(game, row, index) {
       !Number.isInteger(row) || row < 0 || row >= game.rows.length ||
       !Number.isInteger(index) || index < 0 || index >= game.rows[row]) return game;
   const count = game.selectedCount;
+  if (!count) {
+    return { ...game, selectedRow: row, selectedCount: game.rows[row] - index };
+  }
   if (count && game.selectedRow !== row) return game;
   const boundary = game.rows[row] - count;
   if (index === boundary - 1) {
@@ -123,6 +126,11 @@ export function selectStick(game, row, index) {
     return { ...game, selectedRow: count === 1 ? null : row, selectedCount: count - 1 };
   }
   return game;
+}
+
+export function clearSelection(game) {
+  if (game.phase !== 'playing' || game.turn === 'cpu' || game.selectedCount === 0) return game;
+  return { ...game, selectedRow: null, selectedCount: 0 };
 }
 
 export function applyMove(game, row, count) {

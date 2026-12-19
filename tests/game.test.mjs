@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BOARD_PRESETS, MAX_ROWS, MAX_STICKS, boardPresetForRows,
-  newGame, validGame, selectStick, confirmSelection, applyMove, undoMoves
+  newGame, validGame, selectStick, clearSelection, confirmSelection, applyMove, undoMoves
 } from '../web/game.mjs';
 import { MEDIUM_WIN_CHANCE, mediumMove, hardMove, randomMove, getHint } from '../web/cpu.mjs';
 import { loadGame, saveGame, clearGame, STORAGE_KEY } from '../web/storage.mjs';
@@ -27,15 +27,18 @@ function storage() {
   };
 }
 
-test('selection starts at the right and extends and retracts from the left', () => {
+test('selection starts anywhere and then extends and retracts one stick at the left boundary', () => {
   let game = newGame('two');
-  assert.equal(selectStick(game, 2, 0), game);
-  game = selectStick(game, 2, 4);
-  assert.equal(game.selectedCount, 1);
+  game = selectStick(game, 2, 2);
+  assert.equal(game.selectedCount, 3);
   assert.equal(selectStick(game, 1, 2), game);
-  assert.equal(selectStick(game, 2, 2), game);
-  game = selectStick(game, 2, 3);
+  assert.equal(selectStick(game, 2, 0), game);
+  game = selectStick(game, 2, 1);
+  assert.equal(game.selectedCount, 4);
   assert.equal(selectStick(game, 2, 4), game);
+  game = selectStick(game, 2, 1);
+  assert.equal(game.selectedCount, 3);
+  game = selectStick(game, 2, 2);
   game = selectStick(game, 2, 3);
   assert.equal(game.selectedCount, 1);
   game = selectStick(game, 2, 4);
@@ -43,14 +46,26 @@ test('selection starts at the right and extends and retracts from the left', () 
   assert.equal(game.selectedCount, 0);
 });
 
+test('clearing a selection preserves the board and allows choosing another row', () => {
+  const initial = newGame('two');
+  assert.equal(clearSelection(initial), initial);
+  const selected = selectStick(initial, 3, 0);
+  assert.equal(selected.selectedCount, 7);
+  const cleared = clearSelection(selected);
+  assert.deepEqual(cleared, initial);
+  assert.equal(selectStick(cleared, 1, 0).selectedCount, 3);
+  assert.ok(validGame(cleared));
+});
+
 test('board presets are recognized without changing custom layouts', () => {
   assert.deepEqual(BOARD_PRESETS.classic, [1, 3, 5, 7]);
-  assert.deepEqual(BOARD_PRESETS.quick, [1, 2, 3]);
+  assert.deepEqual(BOARD_PRESETS.short, [1, 3, 5]);
   assert.equal(boardPresetForRows(BOARD_PRESETS.classic), 'classic');
-  assert.equal(boardPresetForRows(BOARD_PRESETS.quick), 'quick');
+  assert.equal(boardPresetForRows(BOARD_PRESETS.short), 'short');
+  assert.equal(boardPresetForRows([1, 2, 3]), 'custom');
   assert.equal(boardPresetForRows([4, 2]), 'custom');
   assert.equal(boardPresetForRows([]), 'custom');
-  assert.throws(() => { BOARD_PRESETS.quick.push(4); }, TypeError);
+  assert.throws(() => { BOARD_PRESETS.short.push(4); }, TypeError);
 });
 
 test('confirmed moves alternate turns and taking the last stick loses', () => {
@@ -109,7 +124,7 @@ test('CPU and human last moves award the other player', () => {
   assert.deepEqual(newGame('one', 'hard', 'cpu').rows, [1, 3, 5, 7]);
   assert.equal(newGame('one', 'medium').difficulty, 'medium');
   assert.ok(validGame(newGame('one', 'medium')));
-  assert.equal(newGame('two', null, 'player1', BOARD_PRESETS.quick, true).learningMode, true);
+  assert.equal(newGame('two', null, 'player1', BOARD_PRESETS.short, true).learningMode, true);
   const lastWins = confirmSelection(selectStick(
     newGame('two', null, 'player1', [1], false, 'last-wins'), 0, 0
   ));

@@ -18,8 +18,8 @@
       <span id="storage-message"></span>
       <button id="dismiss-warning" class="small-button" type="button">Dismiss</button>
     </div>
-    <p id="game-feedback" class="game-feedback" role="status" aria-atomic="true"></p>
     <section id="menu" class="screen" aria-label="Main menu" tabindex="-1">
+      <p id="menu-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <div class="menu-intro">
         <h2>Ready to play?</h2>
         <p>Choose your opponent to get started.</p>
@@ -49,7 +49,7 @@
     </section>
 
     <section id="instructions" class="screen" aria-label="Gameplay instructions" tabindex="-1" hidden>
-      <p>On your turn select, from right to left, one or more sticks from a single row. Then press the arrow button to remove the selected sticks from the board and pass control to your opponent. Before a game, choose whether the player who removes the last stick wins or loses.</p>
+      <p>On your turn click any stick to select it and all sticks to its right. Hovering previews the sticks that clicking would newly select. Extend your selection one stick at a time to the left, or click the leftmost selected stick to deselect it. Use Clear selection to start over or choose another row. Then press End turn to remove the selected sticks and pass control to your opponent. Before a game, choose whether the player who removes the last stick wins or loses. To play with a keyboard, use Tab or Shift+Tab to move between controls and Space or Enter to activate them.</p>
       <button type="button" class="back-button" data-action="menu"><span aria-hidden="true">&larr; </span>Back</button>
     </section>
 
@@ -58,6 +58,7 @@
         <h2>Game setup</h2>
         <p class="screen-description">Choose how you want to play.</p>
       </div>
+      <p id="setup-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <form id="board-form">
         <fieldset class="board-presets">
           <legend>Board layout</legend>
@@ -66,8 +67,8 @@
             <span><strong>Classic</strong> <small>1, 3, 5, 7</small></span>
           </label>
           <label>
-            <input type="radio" name="board-preset" value="quick">
-            <span><strong>Quick</strong> <small>1, 2, 3</small></span>
+            <input type="radio" name="board-preset" value="short">
+            <span><strong>Short</strong> <small>1, 3, 5</small></span>
           </label>
           <label>
             <input type="radio" name="board-preset" value="custom">
@@ -98,16 +99,21 @@
     </section>
 
     <section id="board-screen" class="screen board-screen" aria-label="Game board" tabindex="-1" hidden>
-      <h2 id="turn"></h2>
+      <div class="turn-status" role="status" aria-atomic="true">
+        <h2 id="turn"></h2>
+        <p id="game-feedback" class="game-feedback"></p>
+      </div>
       <p id="game-board-label" class="board-label"></p>
       <p id="game-rule-label" class="rule-label"></p>
-      <button type="button" class="small-button" data-action="quit">Quit game</button>
-      <p id="board-help" class="board-help">Select highlighted sticks from right to left in one row. Select the leftmost selected stick again to deselect it. Use Tab or Shift+Tab to move between controls and Space or Enter to select.</p>
-      <div id="board" class="board" role="group" aria-label="Sticks" aria-describedby="board-help"></div>
-      <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" disabled>End turn &rarr;</button>
+      <div id="board" class="board" role="group" aria-label="Sticks"></div>
+      <div class="board-actions">
+        <button id="hint" class="small-button" type="button" data-action="hint" hidden><span aria-hidden="true">&#128161;</span> Get a hint</button>
+        <button id="clear-selection" type="button" disabled>Clear selection</button>
+        <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" disabled>End turn &rarr;</button>
+      </div>
     </section>
 
-    <section id="result" class="screen" aria-label="Game over" tabindex="-1" hidden>
+    <section id="result" class="screen" aria-label="Game over" aria-describedby="winner" tabindex="-1" hidden>
       <h2 id="winner"></h2>
       <p id="result-rule-label" class="rule-label"></p>
       <p id="result-score" class="result-score"></p>
@@ -118,7 +124,7 @@
     <aside id="game-tools" class="game-tools" aria-label="Move history" hidden>
       <div class="tool-actions">
         <button id="undo" class="small-button" type="button" data-action="undo" disabled>Undo move</button>
-        <button id="hint" class="small-button" type="button" data-action="hint" hidden>Get a hint</button>
+        <button type="button" class="small-button" data-action="quit">Quit game</button>
       </div>
       <p id="hint-output" class="hint-output" role="status" aria-atomic="true" hidden></p>
       <h2>Move history</h2>

@@ -1,6 +1,6 @@
 import {
   BOARD_PRESETS, ROW_SIZES, MAX_ROWS, MAX_STICKS, boardPresetForRows,
-  newGame, selectStick, confirmSelection, applyMove, undoMoves
+  newGame, selectStick, clearSelection, confirmSelection, applyMove, undoMoves
 } from './game.mjs';
 import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
@@ -18,6 +18,7 @@ const rowCount = document.querySelector('#row-count');
 const rowSettings = document.querySelector('#row-settings');
 const onePlayerSettings = document.querySelector('#one-player-settings');
 const confirm = document.querySelector('#confirm');
+const clearSelectionButton = document.querySelector('#clear-selection');
 const gameTools = document.querySelector('#game-tools');
 const moveHistory = document.querySelector('#move-history');
 const undoButton = document.querySelector('#undo');
@@ -29,6 +30,8 @@ const resultScore = document.querySelector('#result-score');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
+const menuFeedback = document.querySelector('#menu-feedback');
+const setupFeedback = document.querySelector('#setup-feedback');
 let screen = 'menu';
 let renderedScreen = null;
 let game = null;
@@ -79,10 +82,15 @@ function winnerMessage() {
     ? 'You win!' : `${playerName(game.winner)} wins!`;
 }
 
-function gameStatus() {
-  if (game.phase === 'finished') return winnerMessage();
-  return game.mode === 'one' && game.turn === 'player1'
-    ? 'Your turn.' : `${playerName(game.turn)}'s turn.`;
+function selectionStatus() {
+  const count = cpuPreview?.count ?? game.selectedCount;
+  const row = cpuPreview?.row ?? game.selectedRow;
+  if (count === 0) return '';
+  const sticks = `${count} ${count === 1 ? 'stick' : 'sticks'}`;
+  if (game.turn === 'cpu') {
+    return `${cpuPreview.ending ? 'Removing' : 'Selecting'} ${sticks} from row ${row + 1}...`;
+  }
+  return `${sticks} selected in row ${row + 1}`;
 }
 
 function boardDescription(preset, sizes) {
@@ -152,6 +160,7 @@ function renderMoveHistory() {
   undoButton.disabled = undoMoveCount() === 0;
   ruleInputs.forEach(input => { input.checked = input.value === rule; });
   hintButton.hidden = screen !== 'board-screen';
+  document.querySelector('[data-action="quit"]').hidden = screen !== 'board-screen';
   hintButton.disabled = !game || game.phase !== 'playing' ||
     game.turn === 'cpu' || screen !== 'board-screen';
   hintOutput.hidden = hintOutput.textContent === '' || screen !== 'board-screen';
@@ -170,10 +179,6 @@ function setBoardPreset(preset, sizes = rowSizes) {
   for (const input of rowSettings.querySelectorAll('input')) input.disabled = !custom;
 }
 
-function announceMove(player, row, count) {
-  feedback.textContent = `${playerName(player)} removed ${count} ${count === 1 ? 'stick' : 'sticks'} from row ${row + 1}. ${gameStatus()}`;
-}
-
 function scheduleCpu() {
   cancelCpu();
   if (screen !== 'board-screen' || game.phase !== 'playing' || game.turn !== 'cpu') return;
@@ -182,16 +187,15 @@ function scheduleCpu() {
     : game.difficulty === 'medium'
       ? mediumMove(game.rows, Math.random, game.rule)
       : hardMove(game.rows, Math.random, game.rule);
-  cpuPreview = { row: move.row, count: 0 };
+  cpuPreview = { row: move.row, count: 0, ending: false };
   for (let count = 1; count <= move.count; count++) {
     cpuTimers.push(window.setTimeout(() => {
       cpuPreview.count = count;
-      if (count === 1) feedback.textContent = `CPU is selecting sticks from row ${move.row + 1}.`;
       render();
       const stick = board.querySelector(`button[data-row="${move.row}"][data-index="${game.rows[move.row] - count}"]`);
       const boardBounds = board.getBoundingClientRect();
       const stickBounds = stick.getBoundingClientRect();
-      const labelWidth = stick.parentElement.querySelector('.row-label').offsetWidth;
+      const labelWidth = stick.closest('.row').querySelector('.row-label').offsetWidth;
       if (stickBounds.right > boardBounds.right) board.scrollLeft += stickBounds.right - boardBounds.right;
       else if (stickBounds.left < boardBounds.left + labelWidth) {
         board.scrollLeft -= boardBounds.left + labelWidth - stickBounds.left;
@@ -200,7 +204,8 @@ function scheduleCpu() {
   }
   const lastSelectionTime = 400 + (move.count - 1) * 200;
   cpuTimers.push(window.setTimeout(() => {
-    feedback.textContent = 'CPU is ending its turn.';
+    cpuPreview.ending = true;
+    render();
   }, lastSelectionTime + 700));
   cpuTimers.push(window.setTimeout(() => {
     cancelCpu();
@@ -210,7 +215,6 @@ function scheduleCpu() {
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
     recordFinishedResult();
     render();
-    announceMove('cpu', move.row, move.count);
   }, lastSelectionTime + 1100));
 }
 
@@ -224,6 +228,7 @@ function render() {
     document.getElementById(screen).focus({ preventScroll: true });
   }
   renderedScreen = screen;
+  feedback.textContent = game?.phase === 'playing' ? selectionStatus() : '';
   if (!game) return;
   document.querySelector('#turn').textContent = game.mode === 'one'
     ? (game.turn === 'player1' ? 'Your turn' : "CPU's turn")
@@ -231,6 +236,9 @@ function render() {
   document.querySelector('#game-board-label').textContent =
     `Board: ${boardDescription(boardPreset, game.initialRows)}`;
   document.querySelector('#winner').textContent = game.winner ? winnerMessage() : '';
+  for (const [row, element] of [...board.querySelectorAll('.row')].entries()) {
+    element.style.setProperty('--remaining', game.rows[row]);
+  }
   for (const button of board.querySelectorAll('button')) {
     const row = Number(button.dataset.row);
     const index = Number(button.dataset.index);
@@ -244,6 +252,7 @@ function render() {
     button.setAttribute('aria-pressed', String(selected));
   }
   confirm.disabled = game.selectedCount === 0 || game.turn === 'cpu' || game.phase !== 'playing';
+  clearSelectionButton.disabled = confirm.disabled;
 }
 
 function start(mode, first = 'player1') {
@@ -254,7 +263,6 @@ function start(mode, first = 'player1') {
   screen = 'board-screen';
   save();
   render();
-  feedback.textContent = gameStatus();
   scheduleCpu();
 }
 
@@ -272,23 +280,21 @@ function buildBoard(sizes) {
     rowLabel.textContent = `Row ${row + 1}`;
     rowLabel.setAttribute('aria-hidden', 'true');
     rowElement.append(rowLabel);
-    for (let index = 0; index < columns; index++) {
-      if (index >= sizes[row]) {
-        const spacer = document.createElement('span');
-        spacer.className = 'stick';
-        spacer.setAttribute('aria-hidden', 'true');
-        rowElement.append(spacer);
-        continue;
-      }
+    rowElement.style.setProperty('--remaining', game.rows[row]);
+    const sticks = document.createElement('div');
+    sticks.className = 'row-sticks';
+    for (let index = 0; index < sizes[row]; index++) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'stick';
       button.dataset.row = row;
       button.dataset.index = index;
+      button.style.setProperty('--index', index);
       button.setAttribute('aria-label', `Row ${row + 1}, stick ${index + 1}`);
       button.textContent = 'I';
-      rowElement.append(button);
+      sticks.append(button);
     }
+    rowElement.append(sticks);
     board.append(rowElement);
   }
 }
@@ -361,11 +367,19 @@ board.addEventListener('click', event => {
   }
 });
 
+clearSelectionButton.addEventListener('click', () => {
+  if (!game) return;
+  const next = clearSelection(game);
+  if (next === game) return;
+  game = next;
+  hintOutput.textContent = '';
+  save();
+  render();
+  document.getElementById('board-screen').focus({ preventScroll: true });
+});
+
 confirm.addEventListener('click', () => {
   if (!game) return;
-  const player = game.turn;
-  const row = game.selectedRow;
-  const count = game.selectedCount;
   const hadFocus = document.activeElement === confirm;
   const next = confirmSelection(game);
   if (next === game) return;
@@ -376,7 +390,6 @@ confirm.addEventListener('click', () => {
   recordFinishedResult();
   render();
   if (hadFocus && screen === 'board-screen') document.getElementById(screen).focus({ preventScroll: true });
-  announceMove(player, row, count);
   scheduleCpu();
 });
 
@@ -392,7 +405,6 @@ document.addEventListener('click', event => {
     save();
     screen = 'board-screen';
     render();
-    feedback.textContent = `${count === 1 ? 'Undid the last move.' : 'Undid the last player and CPU moves.'} ${gameStatus()}`;
     scheduleCpu();
     return;
   }
@@ -411,7 +423,7 @@ document.addEventListener('click', event => {
     try {
       saveScores(window.localStorage, next);
       scores = next;
-      feedback.textContent = 'All scores were reset.';
+      menuFeedback.textContent = 'All scores were reset.';
       render();
     } catch (error) {
       showWarning('The scores could not be reset.', error);
@@ -427,10 +439,12 @@ document.addEventListener('click', event => {
     difficulty = null;
     hintOutput.textContent = '';
     clearSaved();
-    feedback.textContent = '';
+    menuFeedback.textContent = '';
+    setupFeedback.textContent = '';
     screen = 'menu';
   } else if (action === 'instructions') screen = 'instructions';
   else if (action === 'one' || action === 'two') {
+    setupFeedback.textContent = '';
     setupMode = action;
     if (action === 'one') {
       boardForm.elements.namedItem('difficulty').value = 'easy';
@@ -454,7 +468,7 @@ document.addEventListener('click', event => {
       setBoardPreset(boardPreset);
       boardForm.elements.namedItem('difficulty').value = difficulty;
       for (const input of boardForm.querySelectorAll('input[name="first-player"]')) input.checked = false;
-      feedback.textContent = 'Choose who plays first for your rematch.';
+      setupFeedback.textContent = 'Choose who plays first for your rematch.';
       screen = 'board-settings';
       render();
       return;
@@ -498,7 +512,4 @@ try {
 }
 recordFinishedResult();
 render();
-if (game) {
-  feedback.textContent = gameStatus();
-  scheduleCpu();
-}
+if (game) scheduleCpu();

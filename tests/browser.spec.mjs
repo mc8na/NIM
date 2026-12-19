@@ -6,12 +6,12 @@ test('one-player setup combines board, difficulty and turn order with defaults',
   await expect(page.getByRole('radio', { name: /Classic/ })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Easy' })).toBeChecked();
   await expect(page.getByRole('radio', { name: 'Play first' })).toBeChecked();
-  await page.getByRole('radio', { name: /Quick/ }).check();
+  await page.getByRole('radio', { name: /Short/ }).check();
   await page.getByRole('radio', { name: 'Hard' }).check();
   await page.getByRole('radio', { name: 'Play second' }).check();
   await page.getByRole('button', { name: 'Start game' }).click();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')));
-  expect(saved.initialRows).toEqual([1, 2, 3]);
+  expect(saved.initialRows).toEqual([1, 3, 5]);
   expect(saved.difficulty).toBe('hard');
   expect(saved.initialTurn).toBe('cpu');
   page.once('dialog', dialog => dialog.accept());
@@ -32,7 +32,8 @@ test('one-player labels use You and Your turn while two-player labels stay uncha
   await expect(page.locator('#turn')).toHaveText('Your turn');
   await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
-  await expect(page.getByRole('status')).toHaveText('You removed 1 stick from row 1. CPU wins!');
+  await expect(page.getByRole('heading', { name: 'CPU wins!' })).toBeVisible();
+  await expect(page.locator('.turn-status')).toBeHidden();
   await expect(page.getByRole('complementary', { name: 'Move history' })).toContainText('You removed');
 });
 
@@ -60,7 +61,7 @@ test('legacy rematches require choosing an unknown starting player', async ({ pa
   expect(saved.difficulty).toBe('hard');
 });
 
-test('only legal next sticks are selectable and rows are visibly labeled', async ({ page }) => {
+test('selection jumps to any stick, then restricts interaction to the boundary with hover cues', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: '2 Player' }).click();
   await page.getByRole('button', { name: 'Start game' }).click();
@@ -69,25 +70,121 @@ test('only legal next sticks are selectable and rows are visibly labeled', async
   const rightmost = row.getByRole('button', { name: 'Row 4, stick 7' });
   const next = row.getByRole('button', { name: 'Row 4, stick 6' });
   const otherRow = page.getByRole('button', { name: 'Row 3, stick 5' });
-  const spacer = page.getByRole('group', { name: 'Row 1', exact: true }).locator('span.stick').first();
-  await spacer.hover();
-  await expect(spacer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const leftmost = row.getByRole('button', { name: 'Row 4, stick 1' });
+  const clear = page.getByRole('button', { name: 'Clear selection' });
+  await expect(clear).toBeDisabled();
+  await page.mouse.move(0, 0);
   await expect(rightmost).toBeEnabled();
-  await expect(next).toBeDisabled();
-  await expect(rightmost).toHaveCSS('border-bottom-width', '2px');
-  await expect(next).toHaveCSS('border-bottom-width', '0px');
-  await rightmost.click();
   await expect(next).toBeEnabled();
-  await expect(rightmost).toBeEnabled();
-  await expect(otherRow).toBeDisabled();
+  await expect(rightmost).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await next.hover();
+  await expect(next).toHaveCSS('background-color', 'rgb(220, 234, 249)');
+  await expect(rightmost).toHaveCSS('background-color', 'rgb(220, 234, 249)');
+  await expect(leftmost).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(otherRow).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await otherRow.hover();
+  await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(rightmost).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await next.click();
+  await expect(row.locator('.selected')).toHaveCount(2);
+  await expect(next).toBeEnabled();
   await expect(rightmost).toBeDisabled();
-  await expect(next).toBeEnabled();
+  await expect(otherRow).toBeDisabled();
+  await expect(leftmost).toBeDisabled();
+  await leftmost.hover();
+  await expect(leftmost).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  const extension = row.getByRole('button', { name: 'Row 4, stick 5' });
+  await expect(extension).toBeEnabled();
+  await extension.hover();
+  await expect(extension).toHaveCSS('background-color', 'rgb(220, 234, 249)');
+  await expect(next).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(rightmost).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(leftmost).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await extension.click();
+  await expect(row.locator('.selected')).toHaveCount(3);
+  await extension.click();
+  await expect(row.locator('.selected')).toHaveCount(2);
   await expect(next).toHaveCSS('border-top-width', '2px');
-  await expect(rightmost).toHaveCSS('border-top-width', '0px');
-  await next.click();
-  await rightmost.click();
+  await expect(rightmost).toHaveCSS('border-top-width', '2px');
+  await clear.focus();
+  await page.keyboard.press('Enter');
+  await expect(row.locator('.selected')).toHaveCount(0);
+  await expect(clear).toBeDisabled();
+  await expect(page.getByRole('region', { name: 'Game board' })).toBeFocused();
   await expect(otherRow).toBeEnabled();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).selectedCount)).toBe(0);
+  await page.reload();
+  await expect(row.locator('.selected')).toHaveCount(0);
+});
+
+test('turn details follow selection state without stale clear or move messages', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const detail = page.locator('#game-feedback');
+  await expect(detail).toHaveText('');
+  await expect(page.locator('#board-help')).toHaveCount(0);
+  await expect(page.locator('.board-actions').getByRole('button')).toHaveText([
+    '\u{1F4A1} Get a hint', 'Clear selection', 'End turn \u2192'
+  ]);
+  await expect(page.locator('.tool-actions').getByRole('button')).toHaveText(['Undo move', 'Quit game']);
+  const actionBoxes = await page.locator('.board-actions button, .tool-actions button')
+    .evaluateAll(buttons => buttons.map(button => {
+      const { x, y } = button.getBoundingClientRect();
+      return { x, y };
+    }));
+  expect(actionBoxes[0].y).toBe(actionBoxes[1].y);
+  expect(actionBoxes[1].y).toBe(actionBoxes[2].y);
+  expect(actionBoxes[0].x).toBeLessThan(actionBoxes[1].x);
+  expect(actionBoxes[1].x).toBeLessThan(actionBoxes[2].x);
+  expect(actionBoxes[3].y).toBe(actionBoxes[4].y);
+  expect(actionBoxes[3].y).toBeGreaterThan(actionBoxes[0].y);
+  expect(actionBoxes[3].x).toBeLessThan(actionBoxes[4].x);
+  await page.getByRole('button', { name: 'Row 4, stick 5' }).click();
+  await expect(detail).toHaveText('3 sticks selected in row 4');
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  await expect(detail).toHaveText('');
+  await page.getByRole('button', { name: 'Row 3, stick 5' }).click();
+  await expect(detail).toHaveText('1 stick selected in row 3');
+  await page.reload();
+  await expect(detail).toHaveText('1 stick selected in row 3');
+  await page.getByRole('button', { name: 'Row 3, stick 5' }).click();
+  await expect(detail).toHaveText('');
+  await page.getByRole('button', { name: 'Row 3, stick 4' }).click();
+  await expect(detail).toHaveText('2 sticks selected in row 3');
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#turn')).toHaveText('Player 2');
+  await expect(detail).toHaveText('');
+  await expect(page.locator('#move-history')).toContainText('Player 1 removed 2 sticks from row 3.');
+  await page.getByRole('button', { name: 'Undo move' }).click();
+  await expect(page.locator('#turn')).toHaveText('Player 1');
+  await expect(detail).toHaveText('');
+});
+
+test('Classic edge sticks retain selection borders and unclipped keyboard focus', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const left = page.getByRole('button', { name: 'Row 4, stick 1' });
+  const right = page.getByRole('button', { name: 'Row 4, stick 7' });
+  await left.focus();
+  await page.keyboard.press('Space');
+  await expect(left).toHaveCSS('border-left-width', '2px');
+  await expect(right).toHaveCSS('border-right-width', '2px');
+  const focusIsInside = button => {
+    const bounds = button.getBoundingClientRect();
+    const track = button.parentElement.getBoundingClientRect();
+    const style = getComputedStyle(button);
+    const outside = Math.max(0, parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth));
+    return bounds.left - outside >= track.left && bounds.right + outside <= track.right;
+  };
+  await expect(left).toHaveCSS('outline-style', 'solid');
+  expect(await left.evaluate(focusIsInside)).toBe(true);
+  await page.getByRole('button', { name: 'Clear selection' }).click();
+  await right.focus();
+  await page.keyboard.press('Space');
+  await expect(right).toHaveCSS('outline-style', 'solid');
+  expect(await right.evaluate(focusIsInside)).toBe(true);
 });
 
 test('CPU visibly selects sticks before ending its turn', async ({ page }) => {
@@ -109,16 +206,19 @@ test('CPU visibly selects sticks before ending its turn', async ({ page }) => {
   await expect(row.locator('.selected')).toHaveCount(0);
   await page.clock.runFor(400);
   await expect(row.getByRole('button', { name: 'Row 1, stick 3' })).toHaveClass(/selected/);
+  await expect(page.locator('#game-feedback')).toHaveText('Selecting 1 stick from row 1...');
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).selectedCount)).toBe(0);
   await page.clock.runFor(400);
   await expect(row.locator('.selected')).toHaveCount(3);
+  await expect(page.locator('#game-feedback')).toHaveText('Selecting 3 sticks from row 1...');
   await expect(row.locator('.removed')).toHaveCount(0);
   await page.clock.runFor(700);
   await expect(endTurn).toBeDisabled();
   await expect(endTurn).not.toHaveClass(/cpu-confirm/);
-  await expect(page.getByRole('status')).toHaveText('CPU is ending its turn.');
+  await expect(page.locator('#game-feedback')).toHaveText('Removing 3 sticks from row 1...');
   await page.clock.runFor(400);
   await expect(page.getByRole('heading', { name: 'You win!' })).toBeVisible();
+  await expect(page.locator('.turn-status')).toBeHidden();
   await page.getByRole('button', { name: 'Rematch' }).click();
   const rematch = await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')));
   expect(rematch.initialTurn).toBe('cpu');
@@ -194,7 +294,8 @@ test('custom boards restore a selection and the next turn', async ({ page }) => 
   await page.reload();
   await expect(stick).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
-  await expect(page.getByRole('status')).toHaveText('Player 1 removed 1 stick from row 2. Player 2\'s turn.');
+  await expect(page.locator('#game-feedback')).toHaveText('');
+  await expect(page.locator('#move-history')).toContainText('Player 1 removed 1 stick from row 2.');
   await page.reload();
   await expect(page.locator('#turn')).toHaveText('Player 2');
   await expect(row.locator('button.removed')).toHaveCount(1);
@@ -204,17 +305,17 @@ test('preset and custom board choices are applied and displayed', async ({ page 
   await page.goto('/');
   await page.getByRole('button', { name: '2 Player' }).click();
   await expect(page.getByRole('radio', { name: /Classic/ })).toBeChecked();
-  await page.getByRole('radio', { name: /Quick/ }).check();
+  await page.getByRole('radio', { name: /Short/ }).check();
   await expect(page.getByLabel('Number of rows')).toBeHidden();
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(page.getByRole('group', { name: 'Row 3', exact: true })).toBeVisible();
   await expect(page.getByRole('group', { name: 'Row 4', exact: true })).toHaveCount(0);
-  await expect(page.locator('#game-board-label')).toHaveText('Board: Quick (1, 2, 3)');
+  await expect(page.locator('#game-board-label')).toHaveText('Board: Short (1, 3, 5)');
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Quit game' }).click();
 
   await page.getByRole('button', { name: '2 Player' }).click();
-  await expect(page.getByRole('radio', { name: /Quick/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /Short/ })).toBeChecked();
   await page.getByRole('radio', { name: /Custom/ }).check();
   await page.getByLabel('Number of rows').fill('2');
   await page.getByLabel('Row 1 sticks').fill('4');
@@ -226,6 +327,78 @@ test('preset and custom board choices are applied and displayed', async ({ page 
   await expect(page.getByRole('radio', { name: /Custom/ })).toBeChecked();
   await expect(page.getByLabel('Row 1 sticks')).toHaveValue('4');
   await expect(page.getByLabel('Row 2 sticks')).toHaveValue('1');
+});
+
+test('mixed-parity rows stay centered and animate only after confirmation, including undo', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('2');
+  await page.getByLabel('Row 1 sticks').fill('4');
+  await page.getByLabel('Row 2 sticks').fill('5');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const first = page.getByRole('button', { name: 'Row 2, stick 1' });
+  const centered = () => page.locator('.row-sticks').evaluateAll(tracks => tracks.every(track => {
+    const sticks = [...track.querySelectorAll('button:not(.removed)')];
+    if (!sticks.length) return true;
+    const left = sticks[0].getBoundingClientRect().left;
+    const right = sticks.at(-1).getBoundingClientRect().right;
+    const bounds = track.getBoundingClientRect();
+    return Math.abs((left + right) / 2 - (bounds.left + bounds.right) / 2) < 0.5;
+  }));
+  expect(await centered()).toBe(true);
+  const initialX = (await first.boundingBox()).x;
+  await page.getByRole('button', { name: 'Row 2, stick 4' }).click();
+  expect((await first.boundingBox()).x).toBe(initialX);
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).evaluate(button => {
+    button.click();
+    for (const animation of document.querySelector('#board').getAnimations({ subtree: true })) {
+      animation.pause();
+      animation.currentTime = 0;
+    }
+  });
+  expect((await first.boundingBox()).x).toBeCloseTo(initialX, 1);
+  await first.evaluate(button => {
+    const [animation] = button.getAnimations();
+    if (!animation) throw new Error('Expected a recentering animation');
+    animation.currentTime = 120;
+  });
+  const halfwayX = (await first.boundingBox()).x;
+  expect(halfwayX).toBeGreaterThan(initialX);
+  expect(halfwayX).toBeLessThan(initialX + 44);
+  await page.locator('#board').evaluate(board => {
+    for (const animation of board.getAnimations({ subtree: true })) animation.finish();
+  });
+  expect((await first.boundingBox()).x).toBeCloseTo(initialX + 44, 1);
+  expect(await centered()).toBe(true);
+  await page.getByRole('button', { name: 'Undo move' }).click();
+  await expect.poll(centered).toBe(true);
+  expect((await first.boundingBox()).x).toBeCloseTo(initialX, 1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(first).toHaveCSS('transition-duration', '0s');
+  await page.getByRole('button', { name: 'Row 2, stick 2' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  expect(await centered()).toBe(true);
+  await page.reload();
+  expect(await centered()).toBe(true);
+});
+
+test('former Quick saves restore as Custom without losing the board or selection', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('3');
+  for (let row = 1; row <= 3; row++) {
+    await page.getByLabel(`Row ${row} sticks`).fill(String(row));
+  }
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.getByRole('button', { name: 'Row 3, stick 2' }).click();
+  await page.reload();
+  await expect(page.locator('#game-board-label')).toHaveText('Board: Custom (1, 2, 3)');
+  await expect(page.locator('#board .selected')).toHaveCount(2);
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#turn')).toHaveText('Player 2');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).rows)).toEqual([1, 2, 1]);
 });
 
 test('medium difficulty is selectable and starts a CPU game', async ({ page }) => {
@@ -364,7 +537,7 @@ test('undo restores a human move and the following CPU response as a pair', asyn
   await page.getByRole('button', { name: 'Undo move' }).click();
   await expect(page.locator('#turn')).toHaveText('Your turn');
   await expect(page.locator('#score-one')).toHaveText('You: 0 wins · CPU: 0 wins');
-  await expect(page.getByRole('status')).toContainText('Undid the last player and CPU moves.');
+  await expect(page.locator('#game-feedback')).toHaveText('');
   await expect(page.getByRole('button', { name: 'Undo move' })).toBeDisabled();
   await expect(page.getByRole('group', { name: 'Row 1', exact: true }).locator('button.removed'))
     .toHaveCount(0);
@@ -421,14 +594,17 @@ test('a pending CPU move survives refresh and announces the result', async ({ pa
   await page.getByRole('radio', { name: 'Hard' }).check();
   await page.getByRole('radio', { name: 'Play second' }).check();
   await page.getByRole('button', { name: 'Start game' }).click();
-  await expect(page.getByRole('status')).toHaveText('CPU\'s turn.');
+  await expect(page.locator('#turn')).toHaveText('CPU\'s turn');
+  await expect(page.locator('#game-feedback')).toHaveText('');
   await expect(page.getByRole('button', { name: 'Get a hint' })).toBeDisabled();
   await page.clock.runFor(400);
   await expect(page.locator('#board .selected')).toHaveCount(1);
   await page.reload();
-  await expect(page.getByRole('status')).toHaveText('CPU\'s turn.');
+  await expect(page.locator('#turn')).toHaveText('CPU\'s turn');
+  await expect(page.locator('#game-feedback')).toHaveText('');
   await page.clock.fastForward(2000);
-  await expect(page.getByRole('status')).toHaveText('CPU removed 1 stick from row 1. You win!');
+  await expect(page.getByRole('heading', { name: 'You win!' })).toBeVisible();
+  await expect(page.locator('#move-history')).toContainText('CPU removed 1 stick from row 1.');
   await expect(page.getByRole('region', { name: 'Game over' })).toBeFocused();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'You win!' })).toBeVisible();
@@ -454,7 +630,9 @@ test('easy CPU can move when only the last row remains', async ({ page }) => {
   });
   await page.reload();
   await page.clock.fastForward(2000);
-  await expect(page.getByRole('status')).toHaveText('CPU removed 1 stick from row 8. Your turn.');
+  await expect(page.locator('#turn')).toHaveText('Your turn');
+  await expect(page.locator('#game-feedback')).toHaveText('');
+  await expect(page.locator('#move-history')).toContainText('CPU removed 1 stick from row 8.');
 });
 
 test('quitting cancels a pending CPU move', async ({ page }) => {
@@ -489,7 +667,7 @@ test('canceling quit allows the pending CPU move to continue', async ({ page }) 
   page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Quit game' }).click();
   await page.clock.fastForward(5000);
-  await expect(page.getByRole('status')).toContainText('CPU removed');
+  await expect(page.locator('#move-history')).toContainText('CPU removed');
   await expect(page.locator('#turn')).toHaveText('Your turn');
 });
 
@@ -503,8 +681,7 @@ test('keyboard play provides focus, selection cues, and result feedback', async 
   await expect(page.getByRole('button', { name: 'Start game' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Game board' })).toBeFocused();
-  await expect(page.getByRole('group', { name: 'Sticks' })).toHaveAccessibleDescription(/Use Tab/);
-  await page.keyboard.press('Tab');
+  await expect(page.getByRole('group', { name: 'Sticks' })).not.toHaveAttribute('aria-describedby');
   await page.keyboard.press('Tab');
   const stick = page.getByRole('button', { name: 'Row 1, stick 1' });
   await expect(stick).toBeFocused();
@@ -512,10 +689,15 @@ test('keyboard play provides focus, selection cues, and result feedback', async 
   await expect(stick).toHaveAttribute('aria-pressed', 'true');
   await expect(stick).toHaveCSS('text-decoration-line', 'underline');
   await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Get a hint' })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Clear selection' })).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(page.getByRole('button', { name: 'Remove selected sticks and end turn' })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('region', { name: 'Game over' })).toBeFocused();
-  await expect(page.getByRole('status')).toHaveText('Player 1 removed 1 stick from row 1. Player 2 wins!');
+  await expect(page.getByRole('region', { name: 'Game over' })).toHaveAccessibleDescription('Player 2 wins!');
+  await expect(page.getByRole('heading', { name: 'Player 2 wins!' })).toBeVisible();
 });
 
 test('legacy saved games restore and upgrade after a move', async ({ page }) => {
@@ -561,8 +743,17 @@ test('wide boards remain keyboard-accessible on narrow screens', async ({ page }
   await page.getByRole('button', { name: 'Start game' }).click();
   const board = page.getByRole('group', { name: 'Sticks' });
   const undoBox = await page.getByRole('button', { name: 'Undo move' }).boundingBox();
+  const quitBox = await page.getByRole('button', { name: 'Quit game' }).boundingBox();
   const hintBox = await page.getByRole('button', { name: 'Get a hint' }).boundingBox();
-  expect(undoBox.y).toBe(hintBox.y);
+  const clearBox = await page.getByRole('button', { name: 'Clear selection' }).boundingBox();
+  const endBox = await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).boundingBox();
+  expect(hintBox.y).toBe(clearBox.y);
+  expect(clearBox.y).toBe(endBox.y);
+  expect(hintBox.x + hintBox.width).toBeLessThanOrEqual(clearBox.x);
+  expect(clearBox.x + clearBox.width).toBeLessThanOrEqual(endBox.x);
+  expect(undoBox.y).toBe(quitBox.y);
+  expect(undoBox.y).toBeGreaterThan(hintBox.y);
+  expect(undoBox.x + undoBox.width).toBeLessThanOrEqual(quitBox.x);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(await board.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
   const stick = page.getByRole('button', { name: 'Row 1, stick 12' });
