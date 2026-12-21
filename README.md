@@ -1,6 +1,6 @@
 # NIM
 
-A web-only Nim game. Play against another person
+A Nim game for the web and desktop. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 any stick to select it and all sticks to its right in one row, then press
 **End turn**. Extend a selection one stick at a time to the left; click the
@@ -59,7 +59,51 @@ Open <http://localhost:8000/>.
 ## Publish
 
 Publish the contents of `web/` to any static web host, using that directory
-as the site's root. No backend is needed.
+as the site's root or a subdirectory. No backend is needed. Use HTTPS for
+installation and offline support; local HTTP is for development only.
+
+## Install and play offline
+
+On a supported browser, open the HTTPS site and use its **Install app** or
+**Add to Home Screen** action (on iOS/iPadOS, use Safari's Share menu). The
+installed NIM opens in its own window. After the first successful load and
+offline setup, the app and its saved games are available without a connection.
+Browser support and install prompts vary. If offline play is unavailable,
+reconnect, open NIM, and wait a moment before trying again.
+
+Updates download in the background. Close all NIM tabs and windows, then
+reopen the app to activate an update. When releasing changed web assets, bump
+the cache version in `web/sw.js` and deploy the worker and all assets together;
+the old cache remains in use until existing clients close. The icons were
+created for this project from `web/icons/icon.svg`.
+
+## Desktop app
+
+Download the unsigned package for your platform, install it, and launch NIM
+from your applications menu or desktop. Windows SmartScreen, macOS Gatekeeper,
+or your Linux desktop may warn about an unsigned or unrecognized download;
+confirm or allow it only if you trust its source. On macOS, you may need to
+open it from Finder's context menu and confirm in Privacy & Security. On Linux,
+install the `.deb` with your package manager, or make the AppImage executable
+and run it. Uninstall the package through the usual OS application/package
+manager. The desktop app needs no server or internet connection.
+
+For development and unsigned packaging, use Node.js 22.12 or newer:
+
+```sh
+npm ci
+npm run desktop:dev
+npm run desktop:dist
+```
+
+Artifacts are written to `dist/`. The default command builds targets for the
+host OS: Windows NSIS installer, macOS DMG/ZIP, or Linux AppImage/DEB. To select
+targets explicitly, for example, use `npm run desktop:dist -- --linux deb`,
+`npm run desktop:dist -- --win nsis`, or `npm run desktop:dist -- --mac dmg zip`.
+Build on each target OS for reliable releases; cross-builds may require
+platform-specific tools such as Wine, and macOS builds require macOS. Packages
+are unsigned, not notarized, and have no automatic updater. Dependency and
+packaging downloads require internet during the build, not at runtime.
 
 ## Saved games
 
@@ -70,21 +114,29 @@ storage is unavailable, the game reports the problem and can still be played
 without reliable refresh recovery. Saved games from the original fixed-board
 version are restored with the classic starting layout. Former Quick (1, 2, 3)
 boards remain playable and restore as Custom layouts.
+The desktop app has its own persistent local storage, separate from browser
+sites and other installations; it does not import or sync browser saves.
 
 ## Tests
 
 With Node.js installed, run `node --test tests/*.test.mjs` for the unit tests;
 they use only Node's built-in test runner.
 
-The browser tests require Node.js 20 or newer, npm, Python 3, and Playwright's
+The browser tests require Node.js 22.12 or newer, npm, Python 3, and Playwright's
 Chromium browser:
 
 ```sh
 npm ci
 npx playwright install chromium
 npm run test:browser
+npm run test:pwa
+npm run test:desktop
 ```
 
 On Linux, Playwright may also require system libraries; see
 <https://playwright.dev/docs/intro#system-requirements>. The test runner starts
 its own local server on port 4173, which must be available.
+The desktop test needs a graphical session (or `xvfb-run -a npm run test:desktop`
+on Linux). To test an unpacked build instead of the development app, set
+`NIM_ELECTRON_EXECUTABLE` to its absolute executable path before running the
+desktop test. The test uses a temporary profile and does not change your saves.

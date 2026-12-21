@@ -1,0 +1,66 @@
+import { test, expect, _electron as electron } from '@playwright/test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+test('desktop app plays offline and restores a game after restart', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nim-desktop-'));
+  const executablePath = process.env.NIM_ELECTRON_EXECUTABLE;
+  const launch = () => electron.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--no-sandbox', `--user-data-dir=${profile}`, ...(executablePath ? [] : ['desktop/main.cjs'])]
+  });
+  let app;
+  try {
+    app = await launch();
+    let page = await app.firstWindow();
+    await expect(page.getByRole('button', { name: '2 Player' })).toBeVisible();
+    expect(page.url()).toBe('app://nim/');
+    const preferences = await app.evaluate(({ BrowserWindow }) => {
+      const { contextIsolation, nodeIntegration, sandbox } = BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences();
+      return { contextIsolation, nodeIntegration, sandbox };
+    });
+    expect(preferences).toEqual({ contextIsolation: true, nodeIntegration: false, sandbox: true });
+    expect(await page.evaluate(() => typeof process)).toBe('undefined');
+    expect(await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true))).toBe(true);
+
+    await page.getByRole('button', { name: '2 Player' }).click();
+    await page.getByRole('button', { name: 'Start game' }).click();
+    await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+    await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+    await expect(page.locator('#move-history')).toContainText('Player 1 removed 1 stick from row 1.');
+    await page.getByRole('button', { name: 'Undo move' }).click();
+    await expect(page.locator('#move-history')).toHaveText('No moves yet.');
+    await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+    await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+    await page.reload();
+    await expect(page.locator('#move-history')).toContainText('Player 1 removed 1 stick from row 1.');
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await expect(page.locator('#move-history')).toContainText('Player 1 removed 1 stick from row 1.');
+    await page.getByRole('button', { name: 'Undo move' }).click();
+    await expect(page.getByRole('button', { name: 'Row 1, stick 1' })).toBeVisible();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Quit game' }).click();
+    await page.getByRole('button', { name: '2 Player' }).click();
+    await page.getByRole('radio', { name: /Custom/ }).check();
+    await page.getByLabel('Number of rows').fill('1');
+    await page.getByLabel('Row 1 sticks').fill('1');
+    await page.getByRole('button', { name: 'Start game' }).click();
+    await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+    await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+    await expect(page.getByRole('heading', { name: 'Player 2 wins!' })).toBeVisible();
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await expect(page.getByRole('heading', { name: 'Player 2 wins!' })).toBeVisible();
+    await page.getByRole('button', { name: 'Undo move' }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Quit game' }).click();
+    await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 0 wins');
+  } finally {
+    if (app) await app.close().catch(() => {});
+    await rm(profile, { recursive: true, force: true });
+  }
+});
