@@ -1,0 +1,32 @@
+import { test, expect } from '@playwright/test';
+
+test('manifest describes an installable standalone app', async ({ page, request }) => {
+  await page.goto('/');
+  const manifestUrl = await page.locator('link[rel="manifest"]').getAttribute('href');
+  const manifest = await (await request.get(new URL(manifestUrl, page.url()).href)).json();
+  expect(manifest).toMatchObject({
+    name: 'NIM', short_name: 'NIM', display: 'standalone', start_url: './', scope: './'
+  });
+  expect(manifest.icons.map(icon => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
+});
+
+test('offline reload uses the app shell and removes obsolete caches', async ({ page, context }) => {
+  await page.route('**/', route => route.fulfill({ contentType: 'text/html', body: '<title>Setup</title>' }));
+  await page.goto('/');
+  await page.evaluate(async () => {
+    await caches.open(`nim-shell:${new URL('.', location.href).href}:obsolete`);
+  });
+  await page.unroute('**/');
+  await page.reload();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  const cacheNames = await page.evaluate(() => caches.keys());
+  expect(cacheNames.some(name => name.endsWith(':obsolete'))).toBe(false);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('button', { name: '2 Player' })).toBeVisible();
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.getByRole('region', { name: 'Game board' })).toBeVisible();
+});

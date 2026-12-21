@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#edf2f8"/>
+  <rect x="76" y="76" width="360" height="360" rx="72" fill="#18395c"/>
+  <path d="M174 174v112m55-112v112m55-112v112m55-112v112" stroke="#fff" stroke-width="24" stroke-linecap="round"/>
+  <text x="256" y="372" fill="#fff" font-family="sans-serif" font-size="67" font-weight="700" letter-spacing="8" text-anchor="middle">NIM</text>
+</svg>
