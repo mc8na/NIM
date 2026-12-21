@@ -23,6 +23,8 @@ test('offline reload uses the app shell and removes obsolete caches', async ({ p
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
   const cacheNames = await page.evaluate(() => caches.keys());
   expect(cacheNames.some(name => name.endsWith(':obsolete'))).toBe(false);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: true });
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('button', { name: '2 Player' })).toBeVisible();
