@@ -10,6 +10,18 @@ test('manifest describes an installable standalone app', async ({ page, request 
   expect(manifest.icons.map(icon => icon.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
 });
 
+test('main menu provides install action and handles browser install prompt', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    event.prompt = () => { window.__nimInstallPromptCalled = true; };
+    event.userChoice = Promise.resolve({ outcome: 'dismissed' });
+    window.dispatchEvent(event);
+  });
+  await page.getByRole('button', { name: 'Download app' }).click();
+  await expect.poll(() => page.evaluate(() => window.__nimInstallPromptCalled)).toBe(true);
+});
+
 test('offline reload uses the app shell and removes obsolete caches', async ({ page, context }) => {
   await page.route('**/', route => route.fulfill({ contentType: 'text/html', body: '<title>Setup</title>' }));
   await page.goto('/');

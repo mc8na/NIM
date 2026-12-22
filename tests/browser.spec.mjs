@@ -252,6 +252,8 @@ test('setup starts with board selection and win records clearly label counts', a
   await expect(page.getByRole('heading', { name: 'Win record' })).toBeVisible();
   await expect(page.locator('#score-one')).toHaveText('You: 0 wins · CPU: 0 wins');
   await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 0 wins');
+  await expect(page.getByRole('button', { name: 'Reset statistics' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Download app' })).toBeVisible();
   await expect(page.getByRole('checkbox', { name: /Learning mode/ })).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Main menu' }).getByText('Board settings')).toHaveCount(0);
   await page.getByRole('button', { name: '1 Player' }).click();
@@ -470,6 +472,7 @@ test('scores persist, avoid duplicate credits, support rematches, and reset', as
   await expect(page.locator('#result-score')).toHaveText('Win record: Player 1: 0 wins · Player 2: 2 wins');
   await page.getByRole('button', { name: 'Main menu' }).click();
   await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 2 wins');
+  await expect(page.getByRole('button', { name: 'Reset statistics' })).toBeEnabled();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset statistics' }).click();
   await page.reload();
