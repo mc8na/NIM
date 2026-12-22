@@ -357,6 +357,24 @@ test('scores retain independently recorded games from separate stale snapshots',
   assert.deepEqual(undoResult(mergedAfterSecond, first).two, { player1: 0, player2: 1 });
 });
 
+test('undoing a finished game after reload restores the exact previous streaks', () => {
+  const store = storage();
+  const win = rule => applyMove(newGame('two', null, 'player1', [1], false, rule), 0, 1);
+  const first = win('last-wins');
+  const second = win('last-wins');
+  const last = win('last-loses');
+  recordStoredResult(store, first);
+  const before = recordStoredResult(store, second);
+  recordStoredResult(store, last);
+  const restored = undoResult(loadScores(store), last);
+  assert.deepEqual(restored.two, before.two);
+  assert.deepEqual(restored.streaks, before.streaks);
+  assert.deepEqual(restored.streaks.two, {
+    current: { player1: 2, player2: 0 },
+    longest: { player1: 2, player2: 0 }
+  });
+});
+
 test('legacy saves with incomplete history do not invent a rematch starting player', () => {
   const store = storage();
   store.setItem(STORAGE_KEY, JSON.stringify({
