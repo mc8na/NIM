@@ -8,6 +8,10 @@ import {
   SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoStoredResult
 } from './scores.mjs';
 
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  navigator.serviceWorker.register('./sw.js').catch(error => console.error('Offline support unavailable:', error));
+}
+
 const screens = ['menu', 'instructions', 'board-settings', 'board-screen', 'result'];
 const board = document.querySelector('#board');
 const boardForm = document.querySelector('#board-form');
