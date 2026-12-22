@@ -64,3 +64,56 @@ test('desktop app plays offline and restores a game after restart', async () => 
     await rm(profile, { recursive: true, force: true });
   }
 });
+
+test('desktop settings persist across restarts without weakening offline isolation', async () => {
+  const profile = await mkdtemp(join(process.cwd(), 'nim-desktop-settings-'));
+  const executablePath = process.env.NIM_ELECTRON_EXECUTABLE;
+  const launch = () => electron.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--no-sandbox', `--user-data-dir=${profile}`, ...(executablePath ? [] : ['desktop/main.cjs'])]
+  });
+  const choices = [
+    { theme: 'Christmas', motion: 'Disabled' },
+    { theme: 'Light', motion: 'Enabled' },
+    { theme: 'Dark', motion: 'System' }
+  ];
+  let app;
+  try {
+    app = await launch();
+    let page = await app.firstWindow();
+    for (const { theme, motion } of choices) {
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await page.getByRole('group', { name: 'Theme', exact: true })
+        .getByRole('radio', { name: theme, exact: true }).check();
+      await page.getByRole('group', { name: 'Motion', exact: true })
+        .getByRole('radio', { name: motion, exact: true }).check();
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+      await expect(page.locator('html')).toHaveAttribute('data-motion', motion.toLowerCase());
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+
+      await app.close();
+      app = undefined;
+      app = await launch();
+      page = await app.firstWindow();
+      expect(page.url()).toBe('app://nim/');
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+      await expect(page.locator('html')).toHaveAttribute('data-motion', motion.toLowerCase());
+      await page.getByRole('button', { name: 'Settings', exact: true }).click();
+      await expect(page.getByRole('group', { name: 'Theme', exact: true })
+        .getByRole('radio', { name: theme, exact: true })).toBeChecked();
+      await expect(page.getByRole('group', { name: 'Motion', exact: true })
+        .getByRole('radio', { name: motion, exact: true })).toBeChecked();
+      const preferences = await app.evaluate(({ BrowserWindow }) => {
+        const { contextIsolation, nodeIntegration, sandbox } = BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences();
+        return { contextIsolation, nodeIntegration, sandbox };
+      });
+      expect(preferences).toEqual({ contextIsolation: true, nodeIntegration: false, sandbox: true });
+      expect(await page.evaluate(() => typeof process)).toBe('undefined');
+      expect(await page.evaluate(() => fetch('https://example.com/').then(() => false, () => true))).toBe(true);
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+    }
+  } finally {
+    if (app) await app.close().catch(() => {});
+    await rm(profile, { recursive: true, force: true });
+  }
+});
