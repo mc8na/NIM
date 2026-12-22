@@ -4,6 +4,7 @@ import {
 } from './game.mjs';
 import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings.mjs';
 import {
   SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoStoredResult
 } from './scores.mjs';
@@ -12,7 +13,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('./sw.js').catch(error => console.error('Offline support unavailable:', error));
 }
 
-const screens = ['menu', 'instructions', 'board-settings', 'board-screen', 'result'];
+const screens = ['menu', 'instructions', 'settings', 'board-settings', 'board-screen', 'result'];
 const board = document.querySelector('#board');
 const boardForm = document.querySelector('#board-form');
 const presetInputs = [...document.querySelectorAll('input[name="board-preset"]')];
@@ -37,6 +38,24 @@ const feedback = document.querySelector('#game-feedback');
 const menuFeedback = document.querySelector('#menu-feedback');
 const setupFeedback = document.querySelector('#setup-feedback');
 const installButton = document.querySelector('#install-app');
+const settingsInputs = [...document.querySelectorAll('#settings input')];
+const settingsFeedback = document.querySelector('#settings-feedback');
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+let settings;
+try {
+  settings = loadSettings(window.localStorage);
+} catch {
+  settings = { ...DEFAULT_SETTINGS };
+}
+function applySettings() {
+  document.documentElement.dataset.theme = settings.theme;
+  document.documentElement.dataset.motion = settings.motion;
+  for (const input of settingsInputs) input.checked = settings[input.name] === input.value;
+}
+function reducedMotion() {
+  return settings.motion === 'enabled' || (settings.motion === 'system' && motionPreference.matches);
+}
+applySettings();
 let screen = 'menu';
 let renderedScreen = null;
 let game = null;
@@ -199,6 +218,7 @@ function scheduleCpu() {
   cpuPreview = { row: move.row, count: 0, ending: false };
   for (let count = 1; count <= move.count; count++) {
     cpuTimers.push(window.setTimeout(() => {
+      if (reducedMotion()) return;
       cpuPreview.count = count;
       render();
       const stick = board.querySelector(`button[data-row="${move.row}"][data-index="${game.rows[move.row] - count}"]`);
@@ -213,6 +233,7 @@ function scheduleCpu() {
   }
   const lastSelectionTime = 400 + (move.count - 1) * 200;
   cpuTimers.push(window.setTimeout(() => {
+    if (reducedMotion()) return;
     cpuPreview.ending = true;
     render();
   }, lastSelectionTime + 700));
@@ -364,6 +385,30 @@ for (const input of ruleInputs) {
   });
 }
 
+for (const input of settingsInputs) {
+  input.addEventListener('change', () => {
+    if (!input.checked) return;
+    settings = { ...settings, [input.name]: input.value };
+    applySettings();
+    let saved = false;
+    try {
+      saved = saveSettings(window.localStorage, settings);
+    } catch {
+      saved = false;
+    }
+    settingsFeedback.textContent = saved
+      ? 'Settings saved.' : 'Settings could not be saved. They will apply for this session only.';
+  });
+}
+
+motionPreference.addEventListener('change', () => {
+  if (reducedMotion() && cpuPreview) {
+    cpuPreview.count = 0;
+    cpuPreview.ending = false;
+    render();
+  }
+});
+
 board.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button || !game) return;
@@ -455,7 +500,13 @@ document.addEventListener('click', event => {
     return;
   }
   if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
-  if (action === 'menu' || action === 'quit') {
+  if (action === 'settings-back') {
+    settingsFeedback.textContent = '';
+    screen = 'menu';
+  } else if (action === 'settings') {
+    settingsFeedback.textContent = '';
+    screen = 'settings';
+  } else if (action === 'menu' || action === 'quit') {
     if (game?.phase === 'finished' && !recordFinishedResult()) return;
     cancelCpu();
     game = null;
