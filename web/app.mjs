@@ -5,7 +5,7 @@ import {
 import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 import {
-  SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoStoredResult
+  SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoResult
 } from './scores.mjs';
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
@@ -53,6 +53,7 @@ let cpuTimers = [];
 let cpuPreview = null;
 let installPrompt = null;
 let scoreBusy = false;
+let creditedGameId = null;
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -134,10 +135,34 @@ function renderScores() {
 }
 
 async function withScoreLock(operation) {
-  if (!navigator.locks) throw new Error('Cross-tab score locking is unavailable.');
   scoreBusy = true;
   try {
-    return await navigator.locks.request('nim-scores', operation);
+    if (navigator.locks) return await navigator.locks.request('nim-scores', operation);
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('nim-score-lock', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('lock');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const transaction = database.transaction('lock', 'readwrite');
+        let result;
+        let failure;
+        transaction.objectStore('lock').get('score').onsuccess = () => {
+          try {
+            result = operation();
+          } catch (error) {
+            failure = error;
+            transaction.abort();
+          }
+        };
+        transaction.oncomplete = () => resolve(result);
+        transaction.onabort = transaction.onerror = () => reject(failure ?? transaction.error);
+      });
+    } finally {
+      database.close();
+    }
   } finally {
     scoreBusy = false;
   }
@@ -145,9 +170,11 @@ async function withScoreLock(operation) {
 
 async function recordFinishedResult() {
   if (!game || game.phase !== 'finished') return true;
+  if (creditedGameId === game.id) return true;
   try {
     const finished = game;
     scores = await withScoreLock(() => recordStoredResult(window.localStorage, finished));
+    creditedGameId = finished.id;
     return true;
   } catch (error) {
     showWarning('This win could not be added to the score. The finished game will remain saved so it can be retried.', error);
@@ -155,11 +182,23 @@ async function recordFinishedResult() {
   }
 }
 
-async function undoFinishedResult() {
+async function undoFinishedResult(undone) {
   if (!game || game.phase !== 'finished') return true;
   try {
     const finished = game;
-    scores = await withScoreLock(() => undoStoredResult(window.localStorage, finished));
+    scores = await withScoreLock(() => {
+      const current = loadScores(window.localStorage);
+      const next = undoResult(current, finished);
+      saveGame(window.localStorage, undone);
+      try {
+        if (next !== current) saveScores(window.localStorage, next);
+      } catch (error) {
+        saveGame(window.localStorage, finished);
+        throw error;
+      }
+      return next;
+    });
+    creditedGameId = null;
     return true;
   } catch (error) {
     showWarning('The score could not be updated, so this finished move was not undone.', error);
@@ -432,11 +471,14 @@ document.addEventListener('click', async event => {
   if (!action || scoreBusy) return;
   if (action === 'undo') {
     const count = undoMoveCount();
-    if (count === 0 || !await undoFinishedResult()) return;
+    if (count === 0) return;
+    const finished = game.phase === 'finished';
+    const undone = undoMoves(game, count);
+    if (!await undoFinishedResult(undone)) return;
     cancelCpu();
     hintOutput.textContent = '';
-    game = undoMoves(game, count);
-    save();
+    game = undone;
+    if (!finished) save();
     screen = 'board-screen';
     render();
     scheduleCpu();
