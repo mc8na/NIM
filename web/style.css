@@ -170,6 +170,7 @@ button.stick.selected { border: 2px solid #b52e39; }
 .game-feedback, .screen-message { margin: 0; color: #43556d; font-size: 14px; }
 .game-feedback:empty, .screen-message:empty { display: none; }
 .result-score { margin: 0; color: #43556d; font-size: 14px; }
+.streak { white-space: pre-line; }
 .game-tools { margin-top: 22px; padding-top: 18px; border-top: 1px solid #dce5ef; }
 .game-tools h2 { margin-top: 18px; }
 .tool-actions { display: flex; justify-content: center; gap: 8px; }

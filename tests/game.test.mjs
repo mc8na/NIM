@@ -357,6 +357,67 @@ test('scores retain independently recorded games from separate stale snapshots',
   assert.deepEqual(undoResult(mergedAfterSecond, first).two, { player1: 0, player2: 1 });
 });
 
+test('undoing a finished game after reload restores the exact previous streaks', () => {
+  const store = storage();
+  const win = rule => applyMove(newGame('two', null, 'player1', [1], false, rule), 0, 1);
+  const first = win('last-wins');
+  const second = win('last-wins');
+  const last = win('last-loses');
+  recordStoredResult(store, first);
+  const before = recordStoredResult(store, second);
+  recordStoredResult(store, last);
+  const restored = undoResult(loadScores(store), last);
+  assert.deepEqual(restored.two, before.two);
+  assert.deepEqual(restored.streaks, before.streaks);
+  assert.deepEqual(restored.streaks.two, {
+    current: { player1: 2, player2: 0 },
+    longest: { player1: 2, player2: 0 }
+  });
+});
+
+test('score audit reconstructs streaks when an earlier result is undone', () => {
+  const win = (mode, rule) => applyMove(
+    newGame(mode, mode === 'one' ? 'easy' : null, 'player1', [1], false, rule), 0, 1
+  );
+  const a = win('two', 'last-wins');
+  const b = win('two', 'last-loses');
+  const c = win('two', 'last-wins');
+  const solo = win('one', 'last-loses');
+  let scores = [a, b, c, solo].reduce(recordResult, emptyScores());
+  assert.deepEqual(scores.streaks.two.current, { player1: 1, player2: 0 });
+  scores = undoResult(scores, b);
+  assert.deepEqual(scores.streaks.two.current, { player1: 2, player2: 0 });
+  assert.deepEqual(scores.streaks.two.longest, { player1: 2, player2: 0 });
+  assert.deepEqual(scores.streaks.one.current, { player1: 0, cpu: 1 });
+  assert.equal(recordResult(scores, a), scores);
+  assert.deepEqual(emptyScores().streaks, {
+    one: { current: { player1: 0, cpu: 0 }, longest: { player1: 0, cpu: 0 } },
+    two: { current: { player1: 0, player2: 0 }, longest: { player1: 0, player2: 0 } }
+  });
+});
+
+test('legacy scores migrate without inventing streaks or unsafe undo history', () => {
+  const store = storage();
+  const old = applyMove(newGame('two', null, 'player1', [1]), 0, 1);
+  store.setItem('nim-scores-v1', JSON.stringify({
+    version: 1, one: { player1: 3, cpu: 1 }, two: { player1: 0, player2: 1 },
+    lastGameId: old.id
+  }));
+  const migrated = loadScores(store);
+  assert.equal(migrated.version, 2);
+  assert.deepEqual(migrated.streaks, emptyScores().streaks);
+  assert.equal(recordResult(migrated, old), migrated);
+  assert.throws(() => undoResult(migrated, old), /safely undone/);
+  const fresh = applyMove(newGame('two', null, 'player1', [1]), 0, 1);
+  const after = undoResult(recordStoredResult(store, fresh), fresh);
+  assert.deepEqual(after.two, { player1: 0, player2: 1 });
+  saveScores(store, after);
+  const damaged = JSON.parse(store.getItem('nim-scores-v1'));
+  damaged.streaks.two.current.player1 = 10;
+  store.setItem('nim-scores-v1', JSON.stringify(damaged));
+  assert.throws(() => loadScores(store), /invalid data/);
+});
+
 test('legacy saves with incomplete history do not invent a rematch starting player', () => {
   const store = storage();
   store.setItem(STORAGE_KEY, JSON.stringify({

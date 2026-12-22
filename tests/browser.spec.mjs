@@ -33,6 +33,8 @@ test('one-player labels use You and Your turn while two-player labels stay uncha
   await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await expect(page.getByRole('heading', { name: 'CPU wins!' })).toBeVisible();
+  await expect(page.locator('#result-streak')).toContainText('Current streak: You 0 · CPU 1');
+  await expect(page.locator('#result-streak')).toContainText('Longest streak: You 0 · CPU 1');
   await expect(page.locator('.turn-status')).toBeHidden();
   await expect(page.getByRole('complementary', { name: 'Move history' })).toContainText('You removed');
 });
@@ -251,6 +253,7 @@ test('setup starts with board selection and win records clearly label counts', a
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Win record' })).toBeVisible();
   await expect(page.locator('#score-one')).toHaveText('You: 0 wins · CPU: 0 wins');
+  await expect(page.locator('#streak-one')).toContainText('Longest streak: You 0 · CPU 0');
   await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 0 wins');
   await expect(page.getByRole('button', { name: 'Reset statistics' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Download app' })).toBeVisible();
@@ -462,21 +465,101 @@ test('scores persist, avoid duplicate credits, support rematches, and reset', as
   await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await expect(page.locator('#result-score')).toHaveText('Win record: Player 1: 0 wins · Player 2: 1 win');
+  await expect(page.locator('#result-streak')).toHaveText('Current streak: Player 1 0 · Player 2 1\nLongest streak: Player 1 0 · Player 2 1', { useInnerText: true });
   await page.reload();
   await expect(page.locator('#result-score')).toHaveText('Win record: Player 1: 0 wins · Player 2: 1 win');
+  await expect(page.locator('#result-streak')).toContainText('Longest streak: Player 1 0 · Player 2 1');
   await page.getByRole('button', { name: 'Rematch' }).click();
   await expect(page.getByRole('button', { name: 'Row 1, stick 1' })).toBeVisible();
   await expect(page.locator('#turn')).toHaveText('Player 1');
   await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
   await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await expect(page.locator('#result-score')).toHaveText('Win record: Player 1: 0 wins · Player 2: 2 wins');
+  await expect(page.locator('#result-streak')).toContainText('Current streak: Player 1 0 · Player 2 2');
+  await page.reload();
+  await page.getByRole('button', { name: 'Undo move' }).click();
+  await expect(page.locator('#streak-two')).toContainText('Longest streak: Player 1 0 · Player 2 1');
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
   await page.getByRole('button', { name: 'Main menu' }).click();
   await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 2 wins');
   await expect(page.getByRole('button', { name: 'Reset statistics' })).toBeEnabled();
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Reset statistics' }).click();
+  await expect(page.locator('#menu-feedback')).toHaveText('All scores were reset.');
   await page.reload();
   await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 0 wins');
+  await expect(page.locator('#streak-two')).toContainText('Longest streak: Player 1 0 · Player 2 0');
+});
+
+for (const fallback of [false, true]) test(`simultaneous tabs retain both results${fallback ? ' without Web Locks' : ''}`, async ({ page, context }) => {
+  if (fallback) await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { value: undefined });
+  });
+  await page.goto('/');
+  const other = await context.newPage();
+  await other.goto('/');
+  for (const tab of [page, other]) {
+    await tab.getByRole('button', { name: '2 Player' }).click();
+    await tab.getByRole('radio', { name: /Custom/ }).check();
+    await tab.getByLabel('Number of rows').fill('1');
+    await tab.getByLabel('Row 1 sticks').fill('1');
+    await tab.getByRole('button', { name: 'Start game' }).click();
+    await tab.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  }
+  await Promise.all([page, other].map(tab =>
+    tab.getByRole('button', { name: 'Remove selected sticks and end turn' }).click()
+  ));
+  for (const tab of [page, other]) {
+    await expect(tab.locator('#result-score')).toHaveText('Win record: Player 1: 0 wins · Player 2: 2 wins');
+    await expect(tab.locator('#result-streak')).toContainText('Longest streak: Player 1 0 · Player 2 2');
+  }
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('nim-scores-v1')));
+  expect(saved.results).toHaveLength(2);
+  expect(new Set(saved.recordedGameIds).size).toBe(2);
+});
+
+test('a stale result tab does not restore a win after another tab undoes it', async ({ page, context }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#result-score')).toContainText('Player 2: 1 win');
+  const other = await context.newPage();
+  await other.goto('/');
+  await expect(other.locator('#result-score')).toContainText('Player 2: 1 win');
+  await page.getByRole('button', { name: 'Undo move' }).click();
+  await expect(other.locator('#result-score')).toContainText('Player 2: 0 wins');
+  await other.getByRole('button', { name: 'Main menu' }).click();
+  await expect(other.locator('#score-two')).toContainText('Player 2: 0 wins');
+});
+
+test('a failed game save does not remove a finished result', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#result-score')).toContainText('Player 2: 1 win');
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'nim-game-v1') throw new Error('Game write unavailable');
+      return original.call(this, key, value);
+    };
+  });
+  await page.getByRole('button', { name: 'Undo move' }).click();
+  await expect(page.getByRole('alert')).toContainText('not undone');
+  await expect(page.locator('#result-score')).toContainText('Player 2: 1 win');
+  await page.reload();
+  await expect(page.locator('#result-streak')).toContainText('Longest streak: Player 1 0 · Player 2 1');
 });
 
 test('a score write failure retains the finished game for retry', async ({ page }) => {
