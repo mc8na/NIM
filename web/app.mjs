@@ -36,6 +36,7 @@ const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
 const menuFeedback = document.querySelector('#menu-feedback');
 const setupFeedback = document.querySelector('#setup-feedback');
+const installButton = document.querySelector('#install-app');
 let screen = 'menu';
 let renderedScreen = null;
 let game = null;
@@ -47,6 +48,7 @@ let rule = 'last-loses';
 let scores = emptyScores();
 let cpuTimers = [];
 let cpuPreview = null;
+let installPrompt = null;
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -110,6 +112,9 @@ function renderScores() {
   const wins = count => `${count} ${count === 1 ? 'win' : 'wins'}`;
   onePlayerScore.textContent = `You: ${wins(scores.one.player1)} · CPU: ${wins(scores.one.cpu)}`;
   twoPlayerScore.textContent = `Player 1: ${wins(scores.two.player1)} · Player 2: ${wins(scores.two.player2)}`;
+  const hasScores = scores.one.player1 > 0 || scores.one.cpu > 0 ||
+    scores.two.player1 > 0 || scores.two.player2 > 0;
+  document.querySelector('[data-action="reset-scores"]').disabled = !hasScores;
   resultScore.textContent = game
     ? `Win record: ${game.mode === 'one' ? onePlayerScore.textContent : twoPlayerScore.textContent}`
     : '';
@@ -421,6 +426,21 @@ document.addEventListener('click', event => {
     render();
     return;
   }
+  if (action === 'install-app') {
+    if (installPrompt) {
+      installPrompt.prompt();
+      installPrompt.userChoice.finally(() => {
+        installPrompt = null;
+      });
+    } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
+      menuFeedback.textContent = 'In Safari, choose Share, then Add to Home Screen.';
+    } else if (window.matchMedia('(display-mode: standalone)').matches) {
+      menuFeedback.textContent = 'NIM is already installed.';
+    } else {
+      menuFeedback.textContent = 'Use your browser menu and choose Install app or Add to Home Screen.';
+    }
+    return;
+  }
   if (action === 'reset-scores') {
     if (!window.confirm('Reset all local win statistics?')) return;
     const next = emptyScores();
@@ -486,6 +506,19 @@ document.querySelector('#dismiss-warning').addEventListener('click', () => {
   warning.hidden = true;
 });
 
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+  installButton.textContent = 'Download app';
+});
+
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  installButton.textContent = 'App installed';
+  installButton.disabled = true;
+  menuFeedback.textContent = 'NIM was installed.';
+});
+
 window.addEventListener('storage', event => {
   if (event.key !== SCORES_KEY) return;
   try {
@@ -513,6 +546,10 @@ try {
   scores = loadScores(window.localStorage);
 } catch (error) {
   showWarning('The saved scores could not be restored. New scores may not persist until browser storage is available.', error);
+}
+if (window.matchMedia('(display-mode: standalone)').matches) {
+  installButton.textContent = 'App installed';
+  installButton.disabled = true;
 }
 recordFinishedResult();
 render();
