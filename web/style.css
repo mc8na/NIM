@@ -142,9 +142,12 @@ input[type="radio"] { accent-color: var(--accent); }
   border-radius: 14px;
   background: var(--surface-alt);
 }
-.scoreboard h2, .game-tools h2 { font-size: 16px; }
+.scoreboard h2, .game-tools h2, .result-statistics h3 { font-size: 16px; }
+.statistics-mode h3, .result-statistics h4 { margin: 14px 0 4px; font-size: 14px; }
 .scoreboard p { margin: 8px 0; color: var(--muted); font-size: 14px; }
 .scoreboard .small-button { margin-top: 6px; }
+.result-statistics { width: 100%; }
+.result-statistics p { margin: 8px 0; }
 
 #instructions p { max-width: 390px; margin: 0; color: var(--muted); text-align: left; }
 #board-form, #row-settings, #custom-board-settings, #one-player-settings { display: grid; gap: 10px; }

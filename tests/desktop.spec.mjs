@@ -58,7 +58,7 @@ test('desktop app plays offline and restores a game after restart', async () => 
     await page.getByRole('button', { name: 'Undo move' }).click();
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Quit game' }).click();
-    await expect(page.locator('#score-two')).toHaveText('Player 1: 0 wins · Player 2: 0 wins');
+    await expect(page.locator('#score-two')).toContainText('Total wins: Player 1 - 0 · Player 2 - 0');
   } finally {
     if (app) await app.close().catch(() => {});
     await rm(profile, { recursive: true, force: true });

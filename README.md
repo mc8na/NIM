@@ -122,8 +122,9 @@ boards remain playable and restore as Custom layouts.
 The desktop app has its own persistent local storage, separate from browser
 sites and other installations; it does not import or sync browser saves.
 
-Win records and current and longest streaks are stored separately for each mode.
-Older win records are preserved, but their streaks start at zero because their
+Statistics, including total wins and current and longest streaks, are stored
+separately for each mode.
+Older win totals are preserved, but their streaks start at zero because their
 result order is unknown. A previously recorded legacy result without an audit
 entry cannot be undone safely; its score is left unchanged rather than guessed.
 Reset statistics clears the records and streak history.

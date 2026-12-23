@@ -45,12 +45,16 @@
         <button type="button" class="small-button" data-action="instructions">How to play</button>
         <button type="button" class="small-button" data-action="settings">Settings</button>
       </div>
-      <section class="scoreboard" aria-label="Win record">
-        <h2>Win record</h2>
-        <p><strong>1 Player:</strong> <span id="score-one"></span></p>
-        <p id="streak-one" class="streak"></p>
-        <p><strong>2 Player:</strong> <span id="score-two"></span></p>
-        <p id="streak-two" class="streak"></p>
+      <section class="scoreboard" aria-label="Statistics">
+        <h2>Statistics</h2>
+        <section class="statistics-mode" aria-label="1 Player">
+          <h3>1 Player</h3>
+          <p id="score-one" class="streak"></p>
+        </section>
+        <section class="statistics-mode" aria-label="2 Player">
+          <h3>2 Player</h3>
+          <p id="score-two" class="streak"></p>
+        </section>
         <button class="small-button" type="button" data-action="reset-scores">Reset statistics</button>
       </section>
       <button id="install-app" class="small-button" type="button" data-action="install-app">Download app</button>
@@ -142,8 +146,11 @@
     <section id="result" class="screen" aria-label="Game over" aria-describedby="winner" tabindex="-1" hidden>
       <h2 id="winner"></h2>
       <p id="result-rule-label" class="rule-label"></p>
-      <p id="result-score" class="result-score"></p>
-      <p id="result-streak" class="result-score streak"></p>
+      <section class="result-statistics" aria-label="Statistics">
+        <h3>Statistics</h3>
+        <h4 id="result-mode"></h4>
+        <p id="result-score" class="result-score streak"></p>
+      </section>
       <button type="button" data-action="new">Rematch</button>
       <button type="button" data-action="menu">Main menu</button>
     </section>

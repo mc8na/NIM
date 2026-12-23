@@ -32,9 +32,7 @@ const hintOutput = document.querySelector('#hint-output');
 const onePlayerScore = document.querySelector('#score-one');
 const twoPlayerScore = document.querySelector('#score-two');
 const resultScore = document.querySelector('#result-score');
-const oneStreak = document.querySelector('#streak-one');
-const twoStreak = document.querySelector('#streak-two');
-const resultStreak = document.querySelector('#result-streak');
+const resultMode = document.querySelector('#result-mode');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
@@ -133,30 +131,25 @@ function ruleDescription(value) {
 }
 
 function renderScores() {
-  const wins = count => `${count} ${count === 1 ? 'win' : 'wins'}`;
-  onePlayerScore.textContent = `You: ${wins(scores.one.player1)} · CPU: ${wins(scores.one.cpu)}`;
-  twoPlayerScore.textContent = `Player 1: ${wins(scores.two.player1)} · Player 2: ${wins(scores.two.player2)}`;
-  const streakText = (mode, first, second) => {
+  const statisticsText = (mode, first, firstKey, second, secondKey) => {
     const streak = scores.streaks[mode];
-    const other = mode === 'one' ? 'cpu' : 'player2';
-    const currentFirst = streak.current.player1;
-    const currentSecond = streak.current[other];
-    const current = currentFirst > 0
-      ? `Current win streak: ${first}: ${currentFirst}`
-      : currentSecond > 0
-        ? `Current win streak: ${second}: ${currentSecond}`
-        : 'Current win streak: No current streak';
-    return `${current}\n` +
-      `Longest win streak: ${first}: ${streak.longest.player1} · ${second}: ${streak.longest[other]}`;
+    const current = streak.current[firstKey] > 0
+      ? `${first} - ${streak.current[firstKey]}`
+      : streak.current[secondKey] > 0
+        ? `${second} - ${streak.current[secondKey]}`
+        : 'N/A';
+    return `Total wins: ${first} - ${scores[mode][firstKey]} · ${second} - ${scores[mode][secondKey]}\n` +
+      `Current win streak: ${current}\n` +
+      `Longest win streak: ${first} - ${streak.longest[firstKey]} · ${second} - ${streak.longest[secondKey]}`;
   };
-  oneStreak.textContent = streakText('one', 'You', 'CPU');
-  twoStreak.textContent = streakText('two', 'Player 1', 'Player 2');
-  resultStreak.textContent = game ? (game.mode === 'one' ? oneStreak.textContent : twoStreak.textContent) : '';
+  onePlayerScore.textContent = statisticsText('one', 'You', 'player1', 'CPU', 'cpu');
+  twoPlayerScore.textContent = statisticsText('two', 'Player 1', 'player1', 'Player 2', 'player2');
   const hasScores = scores.one.player1 > 0 || scores.one.cpu > 0 ||
     scores.two.player1 > 0 || scores.two.player2 > 0;
   document.querySelector('[data-action="reset-scores"]').disabled = !hasScores;
+  resultMode.textContent = game ? (game.mode === 'one' ? '1 Player' : '2 Player') : '';
   resultScore.textContent = game
-    ? `Win record: ${game.mode === 'one' ? onePlayerScore.textContent : twoPlayerScore.textContent}`
+    ? (game.mode === 'one' ? onePlayerScore.textContent : twoPlayerScore.textContent)
     : '';
 }
 
