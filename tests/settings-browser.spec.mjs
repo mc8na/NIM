@@ -42,6 +42,8 @@ test('theme determines stick style and motion overrides system preferences', asy
     await expect(stick).toHaveCSS('transition-duration', '0s');
     expect(await stick.evaluate(element => getComputedStyle(element, '::before').content !== 'none'))
       .toBe(theme === 'Christmas');
+    expect(await stick.evaluate(element => getComputedStyle(element, '::after').content))
+      .toBe('none');
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Quit game' }).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();

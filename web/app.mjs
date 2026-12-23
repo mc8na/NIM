@@ -139,8 +139,15 @@ function renderScores() {
   const streakText = (mode, first, second) => {
     const streak = scores.streaks[mode];
     const other = mode === 'one' ? 'cpu' : 'player2';
-    return `Current streak: ${first} ${streak.current.player1} · ${second} ${streak.current[other]}\n` +
-      `Longest streak: ${first} ${streak.longest.player1} · ${second} ${streak.longest[other]}`;
+    const currentFirst = streak.current.player1;
+    const currentSecond = streak.current[other];
+    const current = currentFirst > 0
+      ? `Current win streak: ${first}: ${currentFirst}`
+      : currentSecond > 0
+        ? `Current win streak: ${second}: ${currentSecond}`
+        : 'Current win streak: No current streak';
+    return `${current}\n` +
+      `Longest win streak: ${first}: ${streak.longest.player1} · ${second}: ${streak.longest[other]}`;
   };
   oneStreak.textContent = streakText('one', 'You', 'CPU');
   twoStreak.textContent = streakText('two', 'Player 1', 'Player 2');
