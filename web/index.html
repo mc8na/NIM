@@ -48,7 +48,9 @@
       <section class="scoreboard" aria-label="Win record">
         <h2>Win record</h2>
         <p><strong>1 Player:</strong> <span id="score-one"></span></p>
+        <p id="streak-one" class="streak"></p>
         <p><strong>2 Player:</strong> <span id="score-two"></span></p>
+        <p id="streak-two" class="streak"></p>
         <button class="small-button" type="button" data-action="reset-scores">Reset statistics</button>
       </section>
       <button id="install-app" class="small-button" type="button" data-action="install-app">Download app</button>
@@ -141,6 +143,7 @@
       <h2 id="winner"></h2>
       <p id="result-rule-label" class="rule-label"></p>
       <p id="result-score" class="result-score"></p>
+      <p id="result-streak" class="result-score streak"></p>
       <button type="button" data-action="new">Rematch</button>
       <button type="button" data-action="menu">Main menu</button>
     </section>

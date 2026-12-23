@@ -6,7 +6,7 @@ import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings.mjs';
 import {
-  SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoStoredResult
+  SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoResult
 } from './scores.mjs';
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
@@ -32,6 +32,9 @@ const hintOutput = document.querySelector('#hint-output');
 const onePlayerScore = document.querySelector('#score-one');
 const twoPlayerScore = document.querySelector('#score-two');
 const resultScore = document.querySelector('#result-score');
+const oneStreak = document.querySelector('#streak-one');
+const twoStreak = document.querySelector('#streak-two');
+const resultStreak = document.querySelector('#result-streak');
 const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
@@ -68,6 +71,8 @@ let scores = emptyScores();
 let cpuTimers = [];
 let cpuPreview = null;
 let installPrompt = null;
+let scoreBusy = false;
+let creditedGameId = null;
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -131,6 +136,15 @@ function renderScores() {
   const wins = count => `${count} ${count === 1 ? 'win' : 'wins'}`;
   onePlayerScore.textContent = `You: ${wins(scores.one.player1)} · CPU: ${wins(scores.one.cpu)}`;
   twoPlayerScore.textContent = `Player 1: ${wins(scores.two.player1)} · Player 2: ${wins(scores.two.player2)}`;
+  const streakText = (mode, first, second) => {
+    const streak = scores.streaks[mode];
+    const other = mode === 'one' ? 'cpu' : 'player2';
+    return `Current streak: ${first} ${streak.current.player1} · ${second} ${streak.current[other]}\n` +
+      `Longest streak: ${first} ${streak.longest.player1} · ${second} ${streak.longest[other]}`;
+  };
+  oneStreak.textContent = streakText('one', 'You', 'CPU');
+  twoStreak.textContent = streakText('two', 'Player 1', 'Player 2');
+  resultStreak.textContent = game ? (game.mode === 'one' ? oneStreak.textContent : twoStreak.textContent) : '';
   const hasScores = scores.one.player1 > 0 || scores.one.cpu > 0 ||
     scores.two.player1 > 0 || scores.two.player2 > 0;
   document.querySelector('[data-action="reset-scores"]').disabled = !hasScores;
@@ -139,10 +153,47 @@ function renderScores() {
     : '';
 }
 
-function recordFinishedResult() {
-  if (!game || game.phase !== 'finished') return true;
+async function withScoreLock(operation) {
+  scoreBusy = true;
   try {
-    scores = recordStoredResult(window.localStorage, game);
+    if (navigator.locks) return await navigator.locks.request('nim-scores', operation);
+    const database = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('nim-score-lock', 1);
+      request.onupgradeneeded = () => request.result.createObjectStore('lock');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const transaction = database.transaction('lock', 'readwrite');
+        let result;
+        let failure;
+        transaction.objectStore('lock').get('score').onsuccess = () => {
+          try {
+            result = operation();
+          } catch (error) {
+            failure = error;
+            transaction.abort();
+          }
+        };
+        transaction.oncomplete = () => resolve(result);
+        transaction.onabort = transaction.onerror = () => reject(failure ?? transaction.error);
+      });
+    } finally {
+      database.close();
+    }
+  } finally {
+    scoreBusy = false;
+  }
+}
+
+async function recordFinishedResult() {
+  if (!game || game.phase !== 'finished') return true;
+  if (creditedGameId === game.id) return true;
+  try {
+    const finished = game;
+    scores = await withScoreLock(() => recordStoredResult(window.localStorage, finished));
+    creditedGameId = finished.id;
     return true;
   } catch (error) {
     showWarning('This win could not be added to the score. The finished game will remain saved so it can be retried.', error);
@@ -150,10 +201,23 @@ function recordFinishedResult() {
   }
 }
 
-function undoFinishedResult() {
+async function undoFinishedResult(undone) {
   if (!game || game.phase !== 'finished') return true;
   try {
-    scores = undoStoredResult(window.localStorage, game);
+    const finished = game;
+    scores = await withScoreLock(() => {
+      const current = loadScores(window.localStorage);
+      const next = undoResult(current, finished);
+      saveGame(window.localStorage, undone);
+      try {
+        if (next !== current) saveScores(window.localStorage, next);
+      } catch (error) {
+        saveGame(window.localStorage, finished);
+        throw error;
+      }
+      return next;
+    });
+    creditedGameId = null;
     return true;
   } catch (error) {
     showWarning('The score could not be updated, so this finished move was not undone.', error);
@@ -232,20 +296,19 @@ function scheduleCpu() {
     }, 400 + (count - 1) * 200));
   }
   const lastSelectionTime = 400 + (move.count - 1) * 200;
-  cpuTimers.push(window.setTimeout(() => {
-    if (reducedMotion()) return;
-    cpuPreview.ending = true;
-    render();
-  }, lastSelectionTime + 700));
-  cpuTimers.push(window.setTimeout(() => {
+  cpuTimers.push(window.setTimeout(async () => {
     cancelCpu();
     hintOutput.textContent = '';
     game = applyMove(game, move.row, move.count);
     save();
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
-    recordFinishedResult();
+    await recordFinishedResult();
     render();
   }, lastSelectionTime + 1100));
+  cpuTimers.push(window.setTimeout(() => {
+    cpuPreview.ending = true;
+    render();
+  }, lastSelectionTime + 700));
 }
 
 function render() {
@@ -432,8 +495,8 @@ clearSelectionButton.addEventListener('click', () => {
   document.getElementById('board-screen').focus({ preventScroll: true });
 });
 
-confirm.addEventListener('click', () => {
-  if (!game) return;
+confirm.addEventListener('click', async () => {
+  if (!game || scoreBusy) return;
   const hadFocus = document.activeElement === confirm;
   const next = confirmSelection(game);
   if (next === game) return;
@@ -441,22 +504,25 @@ confirm.addEventListener('click', () => {
   game = next;
   save();
   screen = game.phase === 'finished' ? 'result' : 'board-screen';
-  recordFinishedResult();
+  await recordFinishedResult();
   render();
   if (hadFocus && screen === 'board-screen') document.getElementById(screen).focus({ preventScroll: true });
   scheduleCpu();
 });
 
-document.addEventListener('click', event => {
+document.addEventListener('click', async event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
-  if (!action) return;
+  if (!action || scoreBusy) return;
   if (action === 'undo') {
     const count = undoMoveCount();
-    if (count === 0 || !undoFinishedResult()) return;
+    if (count === 0) return;
+    const finished = game.phase === 'finished';
+    const undone = undoMoves(game, count);
+    if (!await undoFinishedResult(undone)) return;
     cancelCpu();
     hintOutput.textContent = '';
-    game = undoMoves(game, count);
-    save();
+    game = undone;
+    if (!finished) save();
     screen = 'board-screen';
     render();
     scheduleCpu();
@@ -488,10 +554,13 @@ document.addEventListener('click', event => {
   }
   if (action === 'reset-scores') {
     if (!window.confirm('Reset all local win statistics?')) return;
-    const next = emptyScores();
     try {
-      saveScores(window.localStorage, next);
-      scores = next;
+      scores = await withScoreLock(() => {
+        loadScores(window.localStorage);
+        const next = emptyScores();
+        saveScores(window.localStorage, next);
+        return next;
+      });
       menuFeedback.textContent = 'All scores were reset.';
       render();
     } catch (error) {
@@ -507,7 +576,7 @@ document.addEventListener('click', event => {
     settingsFeedback.textContent = '';
     screen = 'settings';
   } else if (action === 'menu' || action === 'quit') {
-    if (game?.phase === 'finished' && !recordFinishedResult()) return;
+    if (game?.phase === 'finished' && !await recordFinishedResult()) return;
     cancelCpu();
     game = null;
     setupMode = null;
@@ -531,7 +600,7 @@ document.addEventListener('click', event => {
     screen = 'board-settings';
   }
   else if (action === 'new') {
-    if (!recordFinishedResult()) return;
+    if (!await recordFinishedResult()) return;
     const mode = game.mode;
     const first = game.initialTurn;
     setupMode = mode;
@@ -602,6 +671,6 @@ if (window.matchMedia('(display-mode: standalone)').matches) {
   installButton.textContent = 'App installed';
   installButton.disabled = true;
 }
-recordFinishedResult();
+await recordFinishedResult();
 render();
 if (game) scheduleCpu();
