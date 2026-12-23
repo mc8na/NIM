@@ -278,7 +278,6 @@ button.stick.selected { border: 2px solid var(--selected); }
   .board-actions button { padding-inline: 4px; font-size: 12px; }
 }
 
-:root[data-motion="enabled"] .stick { transition: none; }
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="disabled"]) .stick { transition: none; }
+  .stick { transition: none; }
 }

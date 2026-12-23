@@ -11,7 +11,6 @@ test('settings navigate by keyboard, persist themes and keep game storage untouc
   for (const theme of ['Dark', 'Christmas', 'Light']) {
     await page.getByRole('radio', { name: theme, exact: true }).check();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
-    await expect(page.getByRole('status').filter({ hasText: 'Settings saved' })).toBeVisible();
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
@@ -28,11 +27,11 @@ test('settings navigate by keyboard, persist themes and keep game storage untouc
   await expect(page.getByRole('region', { name: 'Main menu' })).toBeFocused();
 });
 
-test('theme determines stick style and motion overrides system preferences', async ({ page }) => {
+test('theme determines stick style and motion follows system preferences', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'System', exact: true })).toHaveCount(0);
   for (const theme of ['Light', 'Dark', 'Christmas']) {
     await page.getByRole('radio', { name: theme, exact: true }).check();
     await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -48,7 +47,7 @@ test('theme determines stick style and motion overrides system preferences', asy
     await page.getByRole('button', { name: 'Quit game' }).click();
     await page.getByRole('button', { name: 'Settings', exact: true }).click();
   }
-  await page.getByRole('radio', { name: 'Disabled', exact: true }).check();
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: '2 Player' }).click();
   await page.getByRole('button', { name: 'Start game' }).click();
@@ -65,20 +64,16 @@ test('invalid or blocked settings storage uses safe defaults and reports save fa
   });
   await page.reload();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked();
   await page.getByRole('radio', { name: 'Dark', exact: true }).check();
   await expect(page.getByRole('status').filter({ hasText: 'could not be saved' })).toBeVisible();
 });
 
-test('enabled reduced motion skips CPU preview but keeps its move timing', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+test('system reduced motion skips CPU preview but keeps its move timing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install({ time: new Date('2025-01-01T00:00:00Z') });
   await page.clock.pauseAt(new Date('2025-01-01T00:00:01Z'));
   await page.addInitScript(() => { Math.random = () => 0.99; });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByRole('radio', { name: 'Enabled', exact: true }).check();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByRole('button', { name: '1 Player' }).click();
   await page.getByRole('radio', { name: /Custom/ }).check();
   await page.getByLabel('Number of rows').fill('1');

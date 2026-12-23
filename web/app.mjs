@@ -50,11 +50,11 @@ try {
 }
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
-  document.documentElement.dataset.motion = settings.motion;
+  document.documentElement.dataset.motion = 'system';
   for (const input of settingsInputs) input.checked = settings[input.name] === input.value;
 }
 function reducedMotion() {
-  return settings.motion === 'enabled' || (settings.motion === 'system' && motionPreference.matches);
+  return motionPreference.matches;
 }
 applySettings();
 let screen = 'menu';
@@ -460,7 +460,7 @@ for (const input of settingsInputs) {
       saved = false;
     }
     settingsFeedback.textContent = saved
-      ? 'Settings saved.' : 'Settings could not be saved. They will apply for this session only.';
+      ? '' : 'Settings could not be saved. They will apply for this session only.';
   });
 }
 

@@ -23,14 +23,14 @@ test('missing settings return independent light/system defaults', () => {
   assert.equal(saved.values.size, 0);
 });
 
-test('every supported theme and motion preference round trips with a version', () => {
+test('every supported theme round trips with a version and legacy motion normalizes to system', () => {
   const saved = storage();
   for (const theme of ['light', 'dark', 'christmas']) {
     for (const motion of ['system', 'enabled', 'disabled']) {
       const settings = { version: 1, theme, motion };
       assert.equal(saveSettings(saved, settings), true);
-      assert.deepEqual(JSON.parse(saved.values.get(SETTINGS_KEY)), settings);
-      assert.deepEqual(loadSettings(saved), settings);
+      assert.deepEqual(JSON.parse(saved.values.get(SETTINGS_KEY)), { version: 1, theme, motion: 'system' });
+      assert.deepEqual(loadSettings(saved), { version: 1, theme, motion: 'system' });
     }
   }
 });
@@ -44,13 +44,10 @@ test('corrupt, incomplete, and unknown-version settings fall back without overwr
     'true',
     '0',
     '{}',
-    JSON.stringify({ theme: 'dark', motion: 'enabled' }),
     JSON.stringify({ ...DEFAULT_SETTINGS, version: 2 }),
     JSON.stringify({ ...DEFAULT_SETTINGS, version: '1' }),
     JSON.stringify({ ...DEFAULT_SETTINGS, theme: 'unknown' }),
-    JSON.stringify({ ...DEFAULT_SETTINGS, motion: 'unknown' }),
-    JSON.stringify({ ...DEFAULT_SETTINGS, theme: null }),
-    JSON.stringify({ ...DEFAULT_SETTINGS, motion: false })
+    JSON.stringify({ ...DEFAULT_SETTINGS, theme: null })
   ]) {
     const saved = storage([[SETTINGS_KEY, value]]);
     assert.deepEqual(loadSettings(saved), DEFAULT_SETTINGS, value);
@@ -66,8 +63,7 @@ test('invalid settings fail to save and preserve the previous value', () => {
     undefined, null, [], {}, 'dark',
     { theme: 'dark', motion: 'enabled' },
     { ...DEFAULT_SETTINGS, version: 0 },
-    { ...DEFAULT_SETTINGS, theme: 'unknown' },
-    { ...DEFAULT_SETTINGS, motion: 'unknown' }
+    { ...DEFAULT_SETTINGS, theme: 'unknown' }
   ]) {
     assert.equal(saveSettings(saved, settings), false);
     assert.equal(saved.values.get(SETTINGS_KEY), previous);

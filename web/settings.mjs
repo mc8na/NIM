@@ -9,12 +9,11 @@ export const DEFAULT_SETTINGS = Object.freeze({
 function validSettings(settings) {
   return Boolean(settings && typeof settings === 'object' && !Array.isArray(settings) &&
     settings.version === 1 &&
-    ['light', 'dark', 'christmas'].includes(settings.theme) &&
-    ['system', 'enabled', 'disabled'].includes(settings.motion));
+    ['light', 'dark', 'christmas'].includes(settings.theme));
 }
 
 function copySettings(settings) {
-  return { version: 1, theme: settings.theme, motion: settings.motion };
+  return { version: 1, theme: settings.theme, motion: 'system' };
 }
 
 export function loadSettings(storage) {
