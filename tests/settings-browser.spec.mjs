@@ -1,0 +1,123 @@
+import { test, expect } from '@playwright/test';
+
+test('settings navigate by keyboard, persist themes and keep game storage untouched', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('nim-game-v1', 'unchanged'));
+  const settings = page.getByRole('button', { name: 'Settings', exact: true });
+  await settings.focus();
+  await expect(settings).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Settings' })).toBeFocused();
+  for (const theme of ['Dark', 'Christmas', 'Light']) {
+    await page.getByRole('radio', { name: theme, exact: true }).check();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    await expect(page.getByRole('status').filter({ hasText: 'Settings saved' })).toBeVisible();
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme.toLowerCase());
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('radio', { name: theme, exact: true })).toBeChecked();
+  }
+  expect(await page.evaluate(() => localStorage.getItem('nim-game-v1'))).toBe('unchanged');
+  const back = page.getByRole('button', { name: 'Back', exact: true });
+  await back.focus();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(back).toBeFocused();
+  await expect(back).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('region', { name: 'Main menu' })).toBeFocused();
+});
+
+test('theme determines stick style and motion overrides system preferences', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked();
+  for (const theme of ['Light', 'Dark', 'Christmas']) {
+    await page.getByRole('radio', { name: theme, exact: true }).check();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await page.getByRole('button', { name: '2 Player' }).click();
+    await page.getByRole('button', { name: 'Start game' }).click();
+    const stick = page.getByRole('button', { name: 'Row 1, stick 1' });
+    await expect(stick).toHaveCSS('transition-duration', '0s');
+    expect(await stick.evaluate(element => getComputedStyle(element, '::before').content !== 'none'))
+      .toBe(theme === 'Christmas');
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Quit game' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  }
+  await page.getByRole('radio', { name: 'Disabled', exact: true }).check();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await expect(page.getByRole('button', { name: 'Row 1, stick 1' })).toHaveCSS('transition-duration', '0.24s');
+});
+
+test('invalid or blocked settings storage uses safe defaults and reports save failure', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('nim-settings-v1', '{'));
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked'); } });
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'System', exact: true })).toBeChecked();
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await expect(page.getByRole('status').filter({ hasText: 'could not be saved' })).toBeVisible();
+});
+
+test('enabled reduced motion skips CPU preview but keeps its move timing', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install({ time: new Date('2025-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2025-01-01T00:00:01Z'));
+  await page.addInitScript(() => { Math.random = () => 0.99; });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Enabled', exact: true }).check();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: '1 Player' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('3');
+  await page.getByRole('radio', { name: 'Play second' }).check();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const sticks = page.getByRole('group', { name: 'Row 1', exact: true });
+  await expect(sticks.locator('.stick').first()).toHaveCSS('transition-duration', '0s');
+  await page.clock.runFor(1899);
+  await expect(sticks.locator('.selected')).toHaveCount(0);
+  await expect(page.locator('#game-feedback')).toHaveText('');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-game-v1')).history)).toEqual([]);
+  await page.clock.runFor(1);
+  await expect(page.getByRole('heading', { name: 'You win!' })).toBeVisible();
+});
+
+test('theme text and stick colors remain legible in light and dark system contexts', async ({ page }) => {
+  for (const colorScheme of ['light', 'dark']) {
+    await page.emulateMedia({ colorScheme });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    for (const theme of ['Light', 'Dark', 'Christmas']) {
+      await page.getByRole('radio', { name: theme, exact: true }).check();
+      const ratios = await page.evaluate(() => {
+        const style = getComputedStyle(document.documentElement);
+        const luminance = name => {
+          let value = style.getPropertyValue(name).trim().slice(1);
+          if (value.length === 3) value = [...value].map(character => character + character).join('');
+          const components = value.match(/.{2}/g).map(part => parseInt(part, 16) / 255)
+            .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * components[0] + 0.7152 * components[1] + 0.0722 * components[2];
+        };
+        const ratio = (foreground, background) => {
+          const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+          return (values[0] + 0.05) / (values[1] + 0.05);
+        };
+        return ['--text', '--heading', '--muted', '--subtle', '--button-text', '--stick', '--selected']
+          .map(color => ratio(color, '--surface'))
+          .concat(ratio('--muted', '--surface-alt'));
+      });
+      for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+    }
+  }
+});

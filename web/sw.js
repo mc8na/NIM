@@ -2,7 +2,7 @@ const prefix = `nim-shell:${self.registration.scope}:`;
 const cacheName = `${prefix}v2`;
 const files = [
   './', './index.html', './style.css', './app.mjs', './game.mjs', './cpu.mjs',
-  './storage.mjs', './scores.mjs', './manifest.json', './icons/icon-192.png',
+  './storage.mjs', './scores.mjs', './settings.mjs', './manifest.json', './icons/icon-192.png',
   './icons/icon-512.png'
 ];
 const urls = new Set(files.map(file => new URL(file, self.registration.scope).href));
