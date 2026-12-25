@@ -67,8 +67,10 @@ Publish the contents of `web/` to any static web host, using that directory
 as the site's root or a subdirectory. No backend is needed. Use HTTPS for
 installation and offline support; local HTTP is for development only.
 
-This repository deploys `web/` to GitHub Pages automatically when changes are
-pushed to `main`. The site is served at <https://mc8na.github.io/NIM/>.
+After enabling GitHub Pages for this repository with **GitHub Actions** as the
+source, changes pushed to `main` automatically deploy `web/` to
+<https://mc8na.github.io/NIM/>. Enable it in
+<https://github.com/mc8na/NIM/settings/pages>.
 
 ## Install and play offline
 
