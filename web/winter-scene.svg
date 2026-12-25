@@ -9,13 +9,11 @@
       <path d="M0-220l-37 67h18l-37 63h22l-40 66Q0-8 74-24L34-90h22l-37-63h18z" fill="#255d4b"/>
       <path d="M0-220l-37 67 22-4 15-23 16 24 21 3zm-28 92-28 38 22-4 11-14q23 10 46 0l11 14 22 4-28-38q-28 14-56 0zm-15 67-31 37q74 16 148 0L43-61q-43 18-86 0z" fill="#f3faf7"/>
     </g>
-    <g id="bird-track" fill="none" stroke="#9ab4b7" stroke-width="3" stroke-linecap="round">
-      <path d="M0 0l0 13m0-4-7-7m7 7 7-7"/>
+    <g id="bird-pair" fill="none" stroke="#9ab4b7" stroke-width="3" stroke-linecap="round">
+      <path d="M-7 9v-8m0 4-4-4m4 4 4-4M7 9v-8m0 4-4-4m4 4 4-4"/>
     </g>
-    <g id="squirrel-track" fill="#abc2c4">
-      <ellipse cx="0" cy="0" rx="4" ry="7" transform="rotate(-25)"/>
-      <ellipse cx="11" cy="-2" rx="4" ry="7" transform="rotate(15 11 -2)"/>
-      <circle cx="2" cy="-13" r="2"/><circle cx="10" cy="-15" r="2"/>
+    <g id="deer-track" fill="#abc2c4">
+      <path d="M-2-10C-4-9-7-3-6 2c1 4 3 6 4 6zM2-10C4-9 7-3 6 2c-1 4-3 6-4 6z"/>
     </g>
   </defs>
   <path fill="url(#sky)" d="M0 0h1440v900H0z"/>
@@ -44,13 +42,17 @@
   <path d="M0 735Q220 640 430 755t470-8q250-120 540-15v168H0z" fill="#fffefa"/>
   <path d="M0 815q220-85 430-5t430-5q270-70 580 5" fill="none" stroke="#dcebe9" stroke-width="4"/>
   <g>
-    <use href="#bird-track" transform="translate(130 770) rotate(-18)"/>
-    <use href="#bird-track" transform="translate(164 785) rotate(-18)"/>
-    <use href="#bird-track" transform="translate(200 798) rotate(-18)"/>
-    <use href="#bird-track" transform="translate(234 810) rotate(-18)"/>
-    <use href="#squirrel-track" transform="translate(1080 800) rotate(25)"/>
-    <use href="#squirrel-track" transform="translate(1120 782) rotate(25)"/>
-    <use href="#squirrel-track" transform="translate(1160 764) rotate(25)"/>
-    <use href="#squirrel-track" transform="translate(1200 746) rotate(25)"/>
+    <use href="#bird-pair" transform="translate(130 774) rotate(-12)"/>
+    <use href="#bird-pair" transform="translate(163 780) rotate(8)"/>
+    <use href="#bird-pair" transform="translate(190 798) rotate(28)"/>
+    <use href="#bird-pair" transform="translate(222 794) rotate(-8)"/>
+    <use href="#bird-pair" transform="translate(251 805) rotate(18)"/>
+    <use href="#deer-track" transform="translate(1080 800) rotate(-12) scale(1.2)"/>
+    <use href="#deer-track" transform="translate(1113 792) rotate(15) scale(1.2)"/>
+    <use href="#deer-track" transform="translate(1135 772) rotate(38) scale(1.2)"/>
+    <use href="#deer-track" transform="translate(1124 750) rotate(68) scale(1.2)"/>
+    <use href="#deer-track" transform="translate(1145 730) rotate(35) scale(1.2)"/>
+    <use href="#deer-track" transform="translate(1177 721) rotate(5) scale(1.2)"/>
+    <use href="#deer-track" transform="translate(1191 696) rotate(28) scale(1.2)"/>
   </g>
 </svg>

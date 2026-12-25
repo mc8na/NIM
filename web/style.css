@@ -121,10 +121,10 @@ h1 { margin: 0; color: var(--heading); font-size: clamp(48px, 12vw, 64px); lette
 :root[data-theme="christmas"] h1::after {
   content: "";
   position: absolute;
-  width: 70px;
-  height: 55px;
-  top: -19px;
-  right: -25px;
+  width: 100px;
+  height: 78px;
+  top: -27px;
+  right: -26px;
   pointer-events: none;
   background: url("./santa-hat.svg") center / contain no-repeat;
   transform: rotate(12deg);

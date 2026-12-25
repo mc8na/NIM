@@ -63,7 +63,38 @@ test('Christmas scene switches with the theme and leaves gameplay accessible', a
   await expect(scene).toBeVisible();
   await expect(scene).toHaveAttribute('aria-hidden', 'true');
   await expect(scene).toHaveCSS('pointer-events', 'none');
-  expect(await page.locator('h1').evaluate(element => getComputedStyle(element, '::after').content)).not.toBe('none');
+  const hat = await page.locator('h1').evaluate(element => {
+    const style = getComputedStyle(element, '::after');
+    const heading = element.getBoundingClientRect();
+    const text = element.firstChild;
+    const letter = new Range();
+    letter.setStart(text, 2);
+    letter.setEnd(text, 3);
+    const m = letter.getBoundingClientRect();
+    const width = parseFloat(style.width);
+    const x = heading.right - parseFloat(style.right) - width;
+    return {
+      content: style.content,
+      width: style.width,
+      right: style.right,
+      transform: style.transform,
+      brimCoversM: Math.abs(x + width * (10 / 70) - m.left) < 4
+        && Math.abs(x + width * (52 / 70) - m.right) < 4
+    };
+  });
+  expect(hat).toMatchObject({ width: '100px', right: '-26px' });
+  expect(hat.content).not.toBe('none');
+  expect(hat.transform).toContain('matrix(');
+  expect(hat.brimCoversM).toBe(true);
+  const tracks = await page.evaluate(async () => {
+    const svg = new DOMParser().parseFromString(await (await fetch('./winter-scene.svg')).text(), 'image/svg+xml');
+    return {
+      birdPairs: svg.querySelectorAll('use[href="#bird-pair"]').length,
+      deerSteps: svg.querySelectorAll('use[href="#deer-track"]').length,
+      hasSquirrelTracks: Boolean(svg.querySelector('#squirrel-track'))
+    };
+  });
+  expect(tracks).toEqual({ birdPairs: 5, deerSteps: 7, hasSquirrelTracks: false });
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   const primary = page.getByRole('button', { name: '2 Player' });
   await expect(primary).toHaveCSS('background-image', /rgb\(36, 91, 156\)/);
