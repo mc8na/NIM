@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#a8d1dd"/>
+      <stop offset="1" stop-color="#e4f2ee"/>
+    </linearGradient>
+    <g id="pine">
+      <path d="M-8 0h16v30H-8z" fill="#725448"/>
+      <path d="M0-220l-37 67h18l-37 63h22l-40 66Q0-8 74-24L34-90h22l-37-63h18z" fill="#255d4b"/>
+      <path d="M0-220l-37 67 22-4 15-23 16 24 21 3zm-28 92-28 38 22-4 11-14q23 10 46 0l11 14 22 4-28-38q-28 14-56 0zm-15 67-31 37q74 16 148 0L43-61q-43 18-86 0z" fill="#f3faf7"/>
+    </g>
+    <g id="bird-track" fill="none" stroke="#9ab4b7" stroke-width="3" stroke-linecap="round">
+      <path d="M0 0l0 13m0-4-7-7m7 7 7-7"/>
+    </g>
+    <g id="squirrel-track" fill="#abc2c4">
+      <ellipse cx="0" cy="0" rx="4" ry="7" transform="rotate(-25)"/>
+      <ellipse cx="11" cy="-2" rx="4" ry="7" transform="rotate(15 11 -2)"/>
+      <circle cx="2" cy="-13" r="2"/><circle cx="10" cy="-15" r="2"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h1440v900H0z"/>
+  <circle cx="1150" cy="125" r="57" fill="#fff9df" opacity=".75"/>
+  <path d="M0 510Q170 340 350 470T730 450t350 10q180-130 360 12v428H0z" fill="#d0e5e2"/>
+  <g opacity=".65">
+    <use href="#pine" transform="translate(90 510) scale(.8)"/>
+    <use href="#pine" transform="translate(260 500) scale(.65)"/>
+    <use href="#pine" transform="translate(430 515) scale(.7)"/>
+    <use href="#pine" transform="translate(710 500) scale(.65)"/>
+    <use href="#pine" transform="translate(960 510) scale(.75)"/>
+    <use href="#pine" transform="translate(1190 500) scale(.7)"/>
+    <use href="#pine" transform="translate(1370 520) scale(.8)"/>
+  </g>
+  <path d="M0 590Q250 475 500 595t470-15q250-110 470 5v315H0z" fill="#f1f8f6"/>
+  <g>
+    <use href="#pine" transform="translate(38 675) scale(1.15)"/>
+    <use href="#pine" transform="translate(172 625) scale(.83)"/>
+    <use href="#pine" transform="translate(310 690) scale(1.08)"/>
+    <use href="#pine" transform="translate(560 645) scale(.72)"/>
+    <use href="#pine" transform="translate(850 665) scale(.85)"/>
+    <use href="#pine" transform="translate(1125 680) scale(1.02)"/>
+    <use href="#pine" transform="translate(1280 635) scale(.85)"/>
+    <use href="#pine" transform="translate(1420 690) scale(1.2)"/>
+  </g>
+  <path d="M0 735Q220 640 430 755t470-8q250-120 540-15v168H0z" fill="#fffefa"/>
+  <path d="M0 815q220-85 430-5t430-5q270-70 580 5" fill="none" stroke="#dcebe9" stroke-width="4"/>
+  <g>
+    <use href="#bird-track" transform="translate(130 770) rotate(-18)"/>
+    <use href="#bird-track" transform="translate(164 785) rotate(-18)"/>
+    <use href="#bird-track" transform="translate(200 798) rotate(-18)"/>
+    <use href="#bird-track" transform="translate(234 810) rotate(-18)"/>
+    <use href="#squirrel-track" transform="translate(1080 800) rotate(25)"/>
+    <use href="#squirrel-track" transform="translate(1120 782) rotate(25)"/>
+    <use href="#squirrel-track" transform="translate(1160 764) rotate(25)"/>
+    <use href="#squirrel-track" transform="translate(1200 746) rotate(25)"/>
+  </g>
+</svg>

@@ -65,10 +65,16 @@ test('Christmas scene switches with the theme and leaves gameplay accessible', a
   await expect(scene).toHaveCSS('pointer-events', 'none');
   expect(await page.locator('h1').evaluate(element => getComputedStyle(element, '::after').content)).not.toBe('none');
   await page.getByRole('button', { name: 'Back', exact: true }).click();
-  await page.getByRole('button', { name: '2 Player' }).click();
-  await page.getByRole('button', { name: 'Start game' }).click();
+  const primary = page.getByRole('button', { name: '2 Player' });
+  await expect(primary).toHaveCSS('background-image', /rgb\(36, 91, 156\)/);
+  await primary.hover();
+  await expect(primary).toHaveCSS('background-image', /rgb\(25, 72, 121\)/);
+  await primary.click();
+  await page.getByRole('button', { name: 'Start game' }).focus();
+  await page.keyboard.press('Enter');
   const stick = page.getByRole('button', { name: 'Row 1, stick 1' });
-  await stick.focus();
+  await page.keyboard.press('Tab');
+  await expect(stick).toBeFocused();
   await expect(stick).toHaveCSS('outline-style', 'solid');
   await page.keyboard.press('Enter');
   await expect(stick).toHaveClass(/selected/);
@@ -88,6 +94,7 @@ test('Christmas scene remains visible on small screens and respects reduced moti
   await page.getByRole('radio', { name: 'Christmas', exact: true }).check();
   const scene = page.locator('.winter-scene');
   await expect(scene).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCSS('background-image', /winter-scene\.svg/);
   expect(await scene.evaluate(element => {
     const rect = element.getBoundingClientRect();
     return [rect.width, rect.height, getComputedStyle(element, '::after').animationName];
