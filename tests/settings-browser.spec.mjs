@@ -54,6 +54,87 @@ test('theme determines stick style and motion follows system preferences', async
   await expect(page.getByRole('button', { name: 'Row 1, stick 1' })).toHaveCSS('transition-duration', '0.24s');
 });
 
+test('Christmas scene switches with the theme and leaves gameplay accessible', async ({ page }) => {
+  await page.goto('/');
+  const scene = page.locator('.winter-scene');
+  await expect(scene).toBeHidden();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Christmas', exact: true }).check();
+  await expect(scene).toBeVisible();
+  await expect(scene).toHaveAttribute('aria-hidden', 'true');
+  await expect(scene).toHaveCSS('pointer-events', 'none');
+  const hat = await page.locator('h1').evaluate(element => {
+    const style = getComputedStyle(element, '::after');
+    const heading = element.getBoundingClientRect();
+    const text = element.firstChild;
+    const letter = new Range();
+    letter.setStart(text, 2);
+    letter.setEnd(text, 3);
+    const m = letter.getBoundingClientRect();
+    const width = parseFloat(style.width);
+    const x = heading.right - parseFloat(style.right) - width;
+    return {
+      content: style.content,
+      width: style.width,
+      right: style.right,
+      transform: style.transform,
+      brimCoversM: Math.abs(x + width * (10 / 70) - m.left) < 4
+        && Math.abs(x + width * (52 / 70) - m.right) < 4
+    };
+  });
+  expect(hat).toMatchObject({ width: '100px', right: '-26px' });
+  expect(hat.content).not.toBe('none');
+  expect(hat.transform).toContain('matrix(');
+  expect(hat.brimCoversM).toBe(true);
+  const tracks = await page.evaluate(async () => {
+    const svg = new DOMParser().parseFromString(await (await fetch('./winter-scene.svg')).text(), 'image/svg+xml');
+    return {
+      birdPairs: svg.querySelectorAll('use[href="#bird-pair"]').length,
+      deerSteps: svg.querySelectorAll('use[href="#deer-track"]').length,
+      hasSquirrelTracks: Boolean(svg.querySelector('#squirrel-track'))
+    };
+  });
+  expect(tracks).toEqual({ birdPairs: 5, deerSteps: 7, hasSquirrelTracks: false });
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  const primary = page.getByRole('button', { name: '2 Player' });
+  await expect(primary).toHaveCSS('background-image', /rgb\(36, 91, 156\)/);
+  await primary.hover();
+  await expect(primary).toHaveCSS('background-image', /rgb\(25, 72, 121\)/);
+  await primary.click();
+  await page.getByRole('button', { name: 'Start game' }).focus();
+  await page.keyboard.press('Enter');
+  const stick = page.getByRole('button', { name: 'Row 1, stick 1' });
+  await page.keyboard.press('Tab');
+  await expect(stick).toBeFocused();
+  await expect(stick).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(stick).toHaveClass(/selected/);
+  await expect(page.getByRole('button', { name: 'Remove selected sticks and end turn' })).toBeEnabled();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Quit game' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await expect(scene).toBeHidden();
+  expect(await page.locator('h1').evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');
+});
+
+test('Christmas scene remains visible on small screens and respects reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Christmas', exact: true }).check();
+  const scene = page.locator('.winter-scene');
+  await expect(scene).toBeVisible();
+  await expect(page.locator('.app-header')).toHaveCSS('background-image', /winter-scene\.svg/);
+  expect(await scene.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return [rect.width, rect.height, getComputedStyle(element, '::after').animationName];
+  })).toEqual([360, 740, 'snowfall']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await scene.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none');
+  await expect(page.getByRole('radio', { name: 'Christmas', exact: true })).toBeChecked();
+});
+
 test('invalid or blocked settings storage uses safe defaults and reports save failure', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('nim-settings-v1', '{'));
