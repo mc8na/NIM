@@ -54,6 +54,49 @@ test('theme determines stick style and motion follows system preferences', async
   await expect(page.getByRole('button', { name: 'Row 1, stick 1' })).toHaveCSS('transition-duration', '0.24s');
 });
 
+test('Christmas scene switches with the theme and leaves gameplay accessible', async ({ page }) => {
+  await page.goto('/');
+  const scene = page.locator('.winter-scene');
+  await expect(scene).toBeHidden();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Christmas', exact: true }).check();
+  await expect(scene).toBeVisible();
+  await expect(scene).toHaveAttribute('aria-hidden', 'true');
+  await expect(scene).toHaveCSS('pointer-events', 'none');
+  expect(await page.locator('h1').evaluate(element => getComputedStyle(element, '::after').content)).not.toBe('none');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('button', { name: 'Start game' }).click();
+  const stick = page.getByRole('button', { name: 'Row 1, stick 1' });
+  await stick.focus();
+  await expect(stick).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press('Enter');
+  await expect(stick).toHaveClass(/selected/);
+  await expect(page.getByRole('button', { name: 'Remove selected sticks and end turn' })).toBeEnabled();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Quit game' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Dark', exact: true }).check();
+  await expect(scene).toBeHidden();
+  expect(await page.locator('h1').evaluate(element => getComputedStyle(element, '::after').content)).toBe('none');
+});
+
+test('Christmas scene remains visible on small screens and respects reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Christmas', exact: true }).check();
+  const scene = page.locator('.winter-scene');
+  await expect(scene).toBeVisible();
+  expect(await scene.evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return [rect.width, rect.height, getComputedStyle(element, '::after').animationName];
+  })).toEqual([360, 740, 'snowfall']);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await scene.evaluate(element => getComputedStyle(element, '::after').animationName)).toBe('none');
+  await expect(page.getByRole('radio', { name: 'Christmas', exact: true })).toBeChecked();
+});
+
 test('invalid or blocked settings storage uses safe defaults and reports save failure', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('nim-settings-v1', '{'));
