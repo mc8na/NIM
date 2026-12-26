@@ -46,7 +46,9 @@ Wins are tracked locally in separate one-player and two-player scoreboards.
 Use **Rematch** to reuse the completed game's settings, or **Reset statistics**
 on the main menu to clear both scoreboards.
 
-Use **Settings** on the main menu to choose Light, Dark, or Christmas. Christmas
+Use **Settings** on the main menu to choose English, Español, or Français and to
+choose Light, Dark, or Christmas. Language selection is available in every screen
+and is saved locally. The title and brand name remain **NIM**. Christmas
 uses candy cane sticks; the other themes use Classic sticks. Motion defaults to
 System, following the device preference. Enabled reduces motion, while Disabled
 requests full motion. Settings are saved locally, separately from games and scores.

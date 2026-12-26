@@ -1,5 +1,34 @@
 import { test, expect } from '@playwright/test';
 
+test('language selection translates the UI and persists across reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  await expect(page.getByRole('heading', { name: 'NIM', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('radio', { name: 'Español', exact: true }).check();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { name: 'Configuración', exact: true })).toBeVisible();
+  await expect(page.getByText('Idioma', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { name: 'NIM', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Configuración', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Configuración', exact: true }).click();
+  await page.getByRole('radio', { name: 'Français', exact: true }).check();
+  await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+  await expect(page.getByRole('heading', { name: 'Paramètres', exact: true })).toBeVisible();
+  await expect(page.getByText('Langue', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Retour', exact: true }).click();
+  await expect(page.getByRole('button', { name: '1 joueur', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: '2 joueurs', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '1 joueur', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Configuration de la partie', exact: true })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /Classique/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: 'Facile', exact: true })).toBeChecked();
+});
+
 test('settings navigate by keyboard, persist themes and keep game storage untouched', async ({ page }) => {
   await page.goto('/');
   await page.evaluate(() => localStorage.setItem('nim-game-v1', 'unchanged'));
