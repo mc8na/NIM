@@ -3,7 +3,8 @@ const SETTINGS_KEY = 'nim-settings-v1';
 export const DEFAULT_SETTINGS = Object.freeze({
   version: 1,
   theme: 'light',
-  motion: 'system'
+  motion: 'system',
+  locale: 'en'
 });
 
 function validSettings(settings) {
@@ -13,7 +14,10 @@ function validSettings(settings) {
 }
 
 function copySettings(settings) {
-  return { version: 1, theme: settings.theme, motion: 'system' };
+  return {
+    version: 1, theme: settings.theme, motion: 'system',
+    locale: ['en', 'es', 'fr'].includes(settings.locale) ? settings.locale : 'en'
+  };
 }
 
 export function loadSettings(storage) {

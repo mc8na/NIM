@@ -13,8 +13,8 @@ function storage(entries = []) {
   };
 }
 
-test('missing settings return independent light/system defaults', () => {
-  assert.deepEqual(DEFAULT_SETTINGS, { version: 1, theme: 'light', motion: 'system' });
+test('missing settings return independent light/system/English defaults', () => {
+  assert.deepEqual(DEFAULT_SETTINGS, { version: 1, theme: 'light', motion: 'system', locale: 'en' });
   const saved = storage();
   const settings = loadSettings(saved);
   settings.theme = 'dark';
@@ -29,8 +29,8 @@ test('every supported theme round trips with a version and legacy motion normali
     for (const motion of ['system', 'enabled', 'disabled']) {
       const settings = { version: 1, theme, motion };
       assert.equal(saveSettings(saved, settings), true);
-      assert.deepEqual(JSON.parse(saved.values.get(SETTINGS_KEY)), { version: 1, theme, motion: 'system' });
-      assert.deepEqual(loadSettings(saved), { version: 1, theme, motion: 'system' });
+      assert.deepEqual(JSON.parse(saved.values.get(SETTINGS_KEY)), { version: 1, theme, motion: 'system', locale: 'en' });
+      assert.deepEqual(loadSettings(saved), { version: 1, theme, motion: 'system', locale: 'en' });
     }
   }
 });
@@ -101,8 +101,22 @@ test('only the settings key and supported fields are written', () => {
   assert.equal(saveSettings(saved, settings), true);
   assert.deepEqual(loadSettings(saved), { ...DEFAULT_SETTINGS, theme: 'christmas' });
   assert.deepEqual(JSON.parse(saved.values.get(SETTINGS_KEY)), {
-    version: 1, theme: 'christmas', motion: 'system'
+    version: 1, theme: 'christmas', motion: 'system', locale: 'en'
   });
   for (const [key, value] of entries) assert.equal(saved.values.get(key), value);
   assert.equal(saved.values.size, entries.length + 1);
+});
+
+test('locales round trip and legacy or invalid locales normalize to English', () => {
+  const saved = storage();
+  for (const locale of ['en', 'es', 'fr']) {
+    assert.equal(saveSettings(saved, { ...DEFAULT_SETTINGS, locale }), true);
+    assert.equal(loadSettings(saved).locale, locale);
+  }
+  for (const locale of [undefined, 'unknown', '', null, 42, {}]) {
+    saved.values.set(SETTINGS_KEY, JSON.stringify({ version: 1, theme: 'dark', locale }));
+    assert.deepEqual(loadSettings(saved), { version: 1, theme: 'dark', motion: 'system', locale: 'en' });
+    assert.equal(saveSettings(saved, { ...DEFAULT_SETTINGS, locale }), true);
+    assert.equal(JSON.parse(saved.values.get(SETTINGS_KEY)).locale, 'en');
+  }
 });
