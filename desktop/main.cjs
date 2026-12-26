@@ -11,7 +11,7 @@ const assets = new Map([
   ['/', ['index.html', 'text/html']],
   ['/index.html', ['index.html', 'text/html']],
   ['/style.css', ['style.css', 'text/css']],
-  ...['app', 'game', 'cpu', 'storage', 'scores', 'settings'].map(name => [`/${name}.mjs`, [`${name}.mjs`, 'text/javascript']]),
+  ...['app', 'game', 'cpu', 'storage', 'scores', 'settings', 'i18n'].map(name => [`/${name}.mjs`, [`${name}.mjs`, 'text/javascript']]),
   ['/manifest.json', ['manifest.json', 'application/manifest+json']],
   ['/icons/icon-192.png', ['icons/icon-192.png', 'image/png']],
   ['/icons/icon-512.png', ['icons/icon-512.png', 'image/png']]

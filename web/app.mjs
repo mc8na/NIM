@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings.mjs';
 import {
   SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoResult
 } from './scores.mjs';
+import { applyStaticTranslations, normalizeLocale, t } from './i18n.mjs';
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('./sw.js').catch(error => console.error('Offline support unavailable:', error));
@@ -51,6 +52,13 @@ try {
 function applySettings() {
   document.documentElement.dataset.theme = settings.theme;
   document.documentElement.dataset.motion = 'system';
+  settings.locale = normalizeLocale(settings.locale);
+  applyStaticTranslations(settings.locale);
+  if (window.matchMedia('(display-mode: standalone)').matches || installButton.disabled) {
+    installButton.textContent = t(settings.locale, 'appInstalled');
+  } else {
+    installButton.textContent = t(settings.locale, 'downloadApp');
+  }
   for (const input of settingsInputs) input.checked = settings[input.name] === input.value;
 }
 function reducedMotion() {
@@ -82,7 +90,7 @@ function save() {
   try {
     saveGame(window.localStorage, game);
   } catch (error) {
-    showWarning('This game could not be saved. You can keep playing, but it may not be restored after refresh.', error);
+    showWarning(t(settings.locale, 'gameSavedError'), error);
   }
 }
 
@@ -90,7 +98,7 @@ function clearSaved() {
   try {
     clearGame(window.localStorage);
   } catch (error) {
-    showWarning('The previous saved game could not be cleared. It may reappear after refresh.', error);
+    showWarning(t(settings.locale, 'gameClearedError'), error);
   }
 }
 
@@ -101,33 +109,38 @@ function cancelCpu() {
 }
 
 function playerName(player) {
-  return player === 'cpu' ? 'CPU' : player === 'player1'
-    ? (game?.mode === 'one' ? 'You' : 'Player 1') : 'Player 2';
+  return player === 'cpu' ? t(settings.locale, 'cpu') : player === 'player1'
+    ? (game?.mode === 'one' ? t(settings.locale, 'you') : t(settings.locale, 'player1'))
+    : t(settings.locale, 'player2');
 }
 
 function winnerMessage() {
   return game.mode === 'one' && game.winner === 'player1'
-    ? 'You win!' : `${playerName(game.winner)} wins!`;
+    ? t(settings.locale, 'youWin')
+    : t(settings.locale, 'playerWins', { player: playerName(game.winner) });
 }
 
 function selectionStatus() {
   const count = cpuPreview?.count ?? game.selectedCount;
   const row = cpuPreview?.row ?? game.selectedRow;
   if (count === 0) return '';
-  const sticks = `${count} ${count === 1 ? 'stick' : 'sticks'}`;
   if (game.turn === 'cpu') {
-    return `${cpuPreview.ending ? 'Removing' : 'Selecting'} ${sticks} from row ${row + 1}...`;
+    return t(settings.locale, cpuPreview.ending ? 'removing' : 'selecting', {
+      count, row: row + 1
+    });
   }
-  return `${sticks} selected in row ${row + 1}`;
+  return t(settings.locale, 'selection', { count, row: row + 1 });
 }
 
 function boardDescription(preset, sizes) {
-  const label = preset === 'custom' ? 'Custom' : `${preset[0].toUpperCase()}${preset.slice(1)}`;
+  const label = preset === 'custom'
+    ? t(settings.locale, 'custom')
+    : t(settings.locale, preset);
   return `${label} (${sizes.join(', ')})`;
 }
 
 function ruleDescription(value) {
-  return value === 'last-wins' ? 'Last stick wins' : 'Last stick loses';
+  return t(settings.locale, value === 'last-wins' ? 'lastWins' : 'lastLoses');
 }
 
 function renderScores() {
@@ -137,17 +150,27 @@ function renderScores() {
       ? `${first} - ${streak.current[firstKey]}`
       : streak.current[secondKey] > 0
         ? `${second} - ${streak.current[secondKey]}`
-        : 'N/A';
-    return `Total wins: ${first} - ${scores[mode][firstKey]} · ${second} - ${scores[mode][secondKey]}\n` +
-      `Current win streak: ${current}\n` +
-      `Longest win streak: ${first} - ${streak.longest[firstKey]} · ${second} - ${streak.longest[secondKey]}`;
+        : t(settings.locale, 'na');
+    return t(settings.locale, 'totalWins', {
+      first, firstScore: scores[mode][firstKey], second, secondScore: scores[mode][secondKey]
+    }) + '\n' +
+      t(settings.locale, 'currentStreak', { current }) + '\n' +
+      t(settings.locale, 'longestStreak', {
+        first, firstScore: streak.longest[firstKey], second, secondScore: streak.longest[secondKey]
+      });
   };
-  onePlayerScore.textContent = statisticsText('one', 'You', 'player1', 'CPU', 'cpu');
-  twoPlayerScore.textContent = statisticsText('two', 'Player 1', 'player1', 'Player 2', 'player2');
+  onePlayerScore.textContent = statisticsText(
+    'one', t(settings.locale, 'you'), 'player1', t(settings.locale, 'cpu'), 'cpu'
+  );
+  twoPlayerScore.textContent = statisticsText(
+    'two', t(settings.locale, 'player1'), 'player1', t(settings.locale, 'player2'), 'player2'
+  );
   const hasScores = scores.one.player1 > 0 || scores.one.cpu > 0 ||
     scores.two.player1 > 0 || scores.two.player2 > 0;
   document.querySelector('[data-action="reset-scores"]').disabled = !hasScores;
-  resultMode.textContent = game ? (game.mode === 'one' ? '1 Player' : '2 Player') : '';
+  resultMode.textContent = game
+    ? t(settings.locale, game.mode === 'one' ? 'onePlayer' : 'twoPlayer')
+    : '';
   resultScore.textContent = game
     ? (game.mode === 'one' ? onePlayerScore.textContent : twoPlayerScore.textContent)
     : '';
@@ -196,7 +219,7 @@ async function recordFinishedResult() {
     creditedGameId = finished.id;
     return true;
   } catch (error) {
-    showWarning('This win could not be added to the score. The finished game will remain saved so it can be retried.', error);
+    showWarning(t(settings.locale, 'scoreAddError'), error);
     return false;
   }
 }
@@ -220,7 +243,7 @@ async function undoFinishedResult(undone) {
     creditedGameId = null;
     return true;
   } catch (error) {
-    showWarning('The score could not be updated, so this finished move was not undone.', error);
+    showWarning(t(settings.locale, 'scoreUndoError'), error);
     return false;
   }
 }
@@ -239,13 +262,14 @@ function renderMoveHistory() {
   if (moves.length === 0) {
     const empty = document.createElement('li');
     empty.className = 'empty-history';
-    empty.textContent = 'No moves yet.';
+    empty.textContent = t(settings.locale, 'noMoves');
     moveHistory.append(empty);
   } else {
     for (const move of moves) {
       const item = document.createElement('li');
-      item.textContent =
-        `${playerName(move.player)} removed ${move.count} ${move.count === 1 ? 'stick' : 'sticks'} from row ${move.row + 1}.`;
+      item.textContent = t(settings.locale, 'removedMove', {
+        player: playerName(move.player), count: move.count, row: move.row + 1
+      });
       moveHistory.append(item);
     }
   }
@@ -256,8 +280,12 @@ function renderMoveHistory() {
   hintButton.disabled = !game || game.phase !== 'playing' ||
     game.turn === 'cpu' || screen !== 'board-screen';
   hintOutput.hidden = hintOutput.textContent === '' || screen !== 'board-screen';
-  document.querySelector('#game-rule-label').textContent = game ? `Rule: ${ruleDescription(game.rule)}` : '';
-  document.querySelector('#result-rule-label').textContent = game ? `Rule: ${ruleDescription(game.rule)}` : '';
+  document.querySelector('#game-rule-label').textContent = game
+    ? `${t(settings.locale, 'rule')}: ${ruleDescription(game.rule)}`
+    : '';
+  document.querySelector('#result-rule-label').textContent = game
+    ? `${t(settings.locale, 'rule')}: ${ruleDescription(game.rule)}`
+    : '';
 }
 
 function setBoardPreset(preset, sizes = rowSizes) {
@@ -324,17 +352,23 @@ function render() {
   feedback.textContent = game?.phase === 'playing' ? selectionStatus() : '';
   if (!game) return;
   document.querySelector('#turn').textContent = game.mode === 'one'
-    ? (game.turn === 'player1' ? 'Your turn' : "CPU's turn")
+    ? t(settings.locale, game.turn === 'player1' ? 'yourTurn' : 'cpuTurn')
     : playerName(game.turn);
   document.querySelector('#game-board-label').textContent =
-    `Board: ${boardDescription(boardPreset, game.initialRows)}`;
+    `${t(settings.locale, 'board')}: ${boardDescription(boardPreset, game.initialRows)}`;
   document.querySelector('#winner').textContent = game.winner ? winnerMessage() : '';
   for (const [row, element] of [...board.querySelectorAll('.row')].entries()) {
     element.style.setProperty('--remaining', game.rows[row]);
+    element.setAttribute('aria-label', t(settings.locale, 'row', { row: row + 1 }));
+    const rowLabel = element.querySelector('.row-label');
+    if (rowLabel) rowLabel.textContent = t(settings.locale, 'row', { row: row + 1 });
   }
   for (const button of board.querySelectorAll('button')) {
     const row = Number(button.dataset.row);
     const index = Number(button.dataset.index);
+    button.setAttribute('aria-label', t(settings.locale, 'rowStick', {
+      row: row + 1, stick: index + 1
+    }));
     const removed = index >= game.rows[row];
     const selectedRow = cpuPreview?.row ?? game.selectedRow;
     const selectedCount = cpuPreview?.count ?? game.selectedCount;
@@ -367,10 +401,10 @@ function buildBoard(sizes) {
     const rowElement = document.createElement('div');
     rowElement.className = 'row';
     rowElement.setAttribute('role', 'group');
-    rowElement.setAttribute('aria-label', `Row ${row + 1}`);
+    rowElement.setAttribute('aria-label', t(settings.locale, 'row', { row: row + 1 }));
     const rowLabel = document.createElement('span');
     rowLabel.className = 'row-label';
-    rowLabel.textContent = `Row ${row + 1}`;
+    rowLabel.textContent = t(settings.locale, 'row', { row: row + 1 });
     rowLabel.setAttribute('aria-hidden', 'true');
     rowElement.append(rowLabel);
     rowElement.style.setProperty('--remaining', game.rows[row]);
@@ -383,7 +417,9 @@ function buildBoard(sizes) {
       button.dataset.row = row;
       button.dataset.index = index;
       button.style.setProperty('--index', index);
-      button.setAttribute('aria-label', `Row ${row + 1}, stick ${index + 1}`);
+      button.setAttribute('aria-label', t(settings.locale, 'rowStick', {
+        row: row + 1, stick: index + 1
+      }));
       button.textContent = 'I';
       sticks.append(button);
     }
@@ -396,7 +432,7 @@ function showRowSettings(sizes) {
   rowSettings.replaceChildren();
   sizes.forEach((size, index) => {
     const label = document.createElement('label');
-    label.textContent = `Row ${index + 1} sticks`;
+    label.textContent = t(settings.locale, 'rowSticks', { row: index + 1 });
     const input = document.createElement('input');
     input.type = 'number';
     input.min = '1';
@@ -451,8 +487,18 @@ for (const input of ruleInputs) {
 for (const input of settingsInputs) {
   input.addEventListener('change', () => {
     if (!input.checked) return;
+    const localeChanged = input.name === 'locale' && settings.locale !== input.value;
     settings = { ...settings, [input.name]: input.value };
     applySettings();
+    if (localeChanged) {
+      menuFeedback.textContent = '';
+      setupFeedback.textContent = '';
+      hintOutput.textContent = '';
+      settingsFeedback.textContent = '';
+      if (!warning.hidden) storageMessage.textContent = t(settings.locale, 'storageWarning');
+    }
+    if (screen === 'board-settings') setBoardPreset(boardPreset, rowSizes);
+    render();
     let saved = false;
     try {
       saved = saveSettings(window.localStorage, settings);
@@ -460,7 +506,7 @@ for (const input of settingsInputs) {
       saved = false;
     }
     settingsFeedback.textContent = saved
-      ? '' : 'Settings could not be saved. They will apply for this session only.';
+      ? '' : t(settings.locale, 'settingsSaveError');
   });
 }
 
@@ -532,8 +578,19 @@ document.addEventListener('click', async event => {
     if (!game || game.phase !== 'playing' ||
         game.turn === 'cpu' || screen !== 'board-screen') return;
     const hint = getHint(game.rows, Math.random, game.rule);
-    hintOutput.textContent =
-      `Try taking ${hint.count} ${hint.count === 1 ? 'stick' : 'sticks'} from row ${hint.row + 1}. ${hint.explanation}`;
+    let explanation;
+    if (!hint.winning) explanation = t(settings.locale, 'hintNoForced');
+    else if (game.rule === 'last-wins') explanation = t(settings.locale, 'hintNimSum');
+    else if (game.rows.filter(count => count > 1).length === 0) {
+      explanation = t(settings.locale, 'hintOneRow');
+    } else if (game.rows.filter(count => count > 1).length === 1) {
+      explanation = t(settings.locale, 'hintLongRow');
+    } else {
+      explanation = t(settings.locale, 'hintNimSum');
+    }
+    hintOutput.textContent = t(settings.locale, 'tryHint', {
+      count: hint.count, row: hint.row + 1
+    }) + ' ' + explanation;
     render();
     return;
   }
@@ -544,16 +601,16 @@ document.addEventListener('click', async event => {
         installPrompt = null;
       });
     } else if (/iphone|ipad|ipod/i.test(navigator.userAgent)) {
-      menuFeedback.textContent = 'In Safari, choose Share, then Add to Home Screen.';
+      menuFeedback.textContent = t(settings.locale, 'safariInstall');
     } else if (window.matchMedia('(display-mode: standalone)').matches) {
-      menuFeedback.textContent = 'NIM is already installed.';
+      menuFeedback.textContent = t(settings.locale, 'alreadyInstalled');
     } else {
-      menuFeedback.textContent = 'Use your browser menu and choose Install app or Add to Home Screen.';
+      menuFeedback.textContent = t(settings.locale, 'installInstructions');
     }
     return;
   }
   if (action === 'reset-scores') {
-    if (!window.confirm('Reset all local win statistics?')) return;
+    if (!window.confirm(t(settings.locale, 'resetConfirm'))) return;
     try {
       scores = await withScoreLock(() => {
         loadScores(window.localStorage);
@@ -561,14 +618,14 @@ document.addEventListener('click', async event => {
         saveScores(window.localStorage, next);
         return next;
       });
-      menuFeedback.textContent = 'All scores were reset.';
+      menuFeedback.textContent = t(settings.locale, 'scoresReset');
       render();
     } catch (error) {
-      showWarning('The scores could not be reset.', error);
+      showWarning(t(settings.locale, 'scoresResetError'), error);
     }
     return;
   }
-  if (action === 'quit' && !window.confirm('Quit this game and return to the main menu? Your current game will be lost.')) return;
+  if (action === 'quit' && !window.confirm(t(settings.locale, 'quitConfirm'))) return;
   if (action === 'settings-back') {
     settingsFeedback.textContent = '';
     screen = 'menu';
@@ -612,7 +669,7 @@ document.addEventListener('click', async event => {
       setBoardPreset(boardPreset);
       boardForm.elements.namedItem('difficulty').value = difficulty;
       for (const input of boardForm.querySelectorAll('input[name="first-player"]')) input.checked = false;
-      setupFeedback.textContent = 'Choose who plays first for your rematch.';
+      setupFeedback.textContent = t(settings.locale, 'rematchChooseFirst');
       screen = 'board-settings';
       render();
       return;
@@ -629,14 +686,14 @@ document.querySelector('#dismiss-warning').addEventListener('click', () => {
 window.addEventListener('beforeinstallprompt', event => {
   event.preventDefault();
   installPrompt = event;
-  installButton.textContent = 'Download app';
+  installButton.textContent = t(settings.locale, 'downloadApp');
 });
 
 window.addEventListener('appinstalled', () => {
   installPrompt = null;
-  installButton.textContent = 'App installed';
+  installButton.textContent = t(settings.locale, 'appInstalled');
   installButton.disabled = true;
-  menuFeedback.textContent = 'NIM was installed.';
+  menuFeedback.textContent = t(settings.locale, 'installed');
 });
 
 window.addEventListener('storage', event => {
@@ -645,7 +702,7 @@ window.addEventListener('storage', event => {
     scores = loadScores(window.localStorage);
     render();
   } catch (error) {
-    showWarning('The updated scores could not be restored from another browser tab.', error);
+    showWarning(t(settings.locale, 'scoresRestoredError'), error);
   }
 });
 
@@ -660,15 +717,15 @@ try {
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
   }
 } catch (error) {
-  showWarning('The saved game could not be restored. Start a new game to continue; browser storage may be unavailable.', error);
+  showWarning(t(settings.locale, 'gameRestoredError'), error);
 }
 try {
   scores = loadScores(window.localStorage);
 } catch (error) {
-  showWarning('The saved scores could not be restored. New scores may not persist until browser storage is available.', error);
+  showWarning(t(settings.locale, 'scoresRestoredLoadError'), error);
 }
 if (window.matchMedia('(display-mode: standalone)').matches) {
-  installButton.textContent = 'App installed';
+  installButton.textContent = t(settings.locale, 'appInstalled');
   installButton.disabled = true;
 }
 await recordFinishedResult();

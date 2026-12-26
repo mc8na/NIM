@@ -14,149 +14,155 @@
   <div class="winter-scene" aria-hidden="true"></div>
   <main class="app">
     <header class="app-header">
-      <p class="eyebrow">A game of strategy</p>
+      <p class="eyebrow" data-i18n="eyebrow">A game of strategy</p>
       <h1>NIM</h1>
     </header>
     <div id="storage-warning" class="warning" role="alert" hidden>
       <span id="storage-message"></span>
-      <button id="dismiss-warning" class="small-button" type="button">Dismiss</button>
+      <button id="dismiss-warning" class="small-button" type="button" data-i18n="dismiss">Dismiss</button>
     </div>
-    <section id="menu" class="screen" aria-label="Main menu" tabindex="-1">
+    <section id="menu" class="screen" aria-label="Main menu" data-i18n-aria-label="mainMenu" tabindex="-1">
       <p id="menu-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <div class="menu-intro">
-        <h2>Ready to play?</h2>
-        <p>Choose your opponent to get started.</p>
+        <h2 data-i18n="ready">Ready to play?</h2>
+        <p data-i18n="chooseOpponent">Choose your opponent to get started.</p>
       </div>
       <div class="menu-actions">
-        <button type="button" class="primary-button" data-action="one">1 Player</button>
-        <button type="button" class="primary-button" data-action="two">2 Player</button>
+        <button type="button" class="primary-button" data-action="one" data-i18n="onePlayer">1 Player</button>
+        <button type="button" class="primary-button" data-action="two" data-i18n="twoPlayer">2 Player</button>
       </div>
       <fieldset class="rule-settings">
-        <legend>Game rule</legend>
+        <legend data-i18n="gameRule">Game rule</legend>
         <label>
           <input type="radio" name="game-rule" value="last-loses">
-          Last stick loses
+          <span data-i18n="lastLoses">Last stick loses</span>
         </label>
         <label>
           <input type="radio" name="game-rule" value="last-wins">
-          Last stick wins
+          <span data-i18n="lastWins">Last stick wins</span>
         </label>
       </fieldset>
       <div class="menu-links">
-        <button type="button" class="small-button" data-action="instructions">How to play</button>
-        <button type="button" class="small-button" data-action="settings">Settings</button>
+        <button type="button" class="small-button" data-action="instructions" data-i18n="howToPlay">How to play</button>
+        <button type="button" class="small-button" data-action="settings" data-i18n="settings">Settings</button>
       </div>
-      <section class="scoreboard" aria-label="Statistics">
-        <h2>Statistics</h2>
-        <section class="statistics-mode" aria-label="1 Player">
-          <h3>1 Player</h3>
+      <section class="scoreboard" aria-label="Statistics" data-i18n-aria-label="statistics">
+        <h2 data-i18n="statistics">Statistics</h2>
+        <section class="statistics-mode" aria-label="1 Player" data-i18n-aria-label="onePlayer">
+          <h3 data-i18n="onePlayer">1 Player</h3>
           <p id="score-one" class="streak"></p>
         </section>
-        <section class="statistics-mode" aria-label="2 Player">
-          <h3>2 Player</h3>
+        <section class="statistics-mode" aria-label="2 Player" data-i18n-aria-label="twoPlayer">
+          <h3 data-i18n="twoPlayer">2 Player</h3>
           <p id="score-two" class="streak"></p>
         </section>
-        <button class="small-button" type="button" data-action="reset-scores">Reset statistics</button>
+        <button class="small-button" type="button" data-action="reset-scores" data-i18n="resetStatistics">Reset statistics</button>
       </section>
-      <button id="install-app" class="small-button" type="button" data-action="install-app">Download app</button>
+      <button id="install-app" class="small-button" type="button" data-action="install-app" data-i18n="downloadApp">Download app</button>
     </section>
 
-    <section id="settings" class="screen" aria-label="Settings" tabindex="-1" hidden>
-      <h2>Settings</h2>
+    <section id="settings" class="screen" aria-label="Settings" data-i18n-aria-label="settings" tabindex="-1" hidden>
+      <h2 data-i18n="settings">Settings</h2>
       <p id="settings-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <fieldset class="rule-settings">
-        <legend>Theme</legend>
-        <label><input type="radio" name="theme" value="light"> Light</label>
-        <label><input type="radio" name="theme" value="dark"> Dark</label>
-        <label><input type="radio" name="theme" value="christmas"> Christmas</label>
+        <legend data-i18n="theme">Theme</legend>
+        <label><input type="radio" name="theme" value="light"> <span data-i18n="light">Light</span></label>
+        <label><input type="radio" name="theme" value="dark"> <span data-i18n="dark">Dark</span></label>
+        <label><input type="radio" name="theme" value="christmas"> <span data-i18n="christmas">Christmas</span></label>
       </fieldset>
-      <button type="button" class="back-button" data-action="settings-back"><span aria-hidden="true">&larr; </span>Back</button>
+      <fieldset class="rule-settings">
+        <legend data-i18n="language">Language</legend>
+        <label><input type="radio" name="locale" value="en"> English</label>
+        <label><input type="radio" name="locale" value="es"> Español</label>
+        <label><input type="radio" name="locale" value="fr"> Français</label>
+      </fieldset>
+      <button type="button" class="back-button" data-action="settings-back"><span aria-hidden="true">&larr; </span><span data-i18n="back">Back</span></button>
     </section>
 
-    <section id="instructions" class="screen" aria-label="Gameplay instructions" tabindex="-1" hidden>
-      <p>On your turn click any stick to select it and all sticks to its right. Hovering previews the sticks that clicking would newly select. Extend your selection one stick at a time to the left, or click the leftmost selected stick to deselect it. Use Clear selection to start over or choose another row. Then press End turn to remove the selected sticks and pass control to your opponent. Before a game, choose whether the player who removes the last stick wins or loses. To play with a keyboard, use Tab or Shift+Tab to move between controls and Space or Enter to activate them.</p>
-      <button type="button" class="back-button" data-action="menu"><span aria-hidden="true">&larr; </span>Back</button>
+    <section id="instructions" class="screen" aria-label="Gameplay instructions" data-i18n-aria-label="gameplayInstructions" tabindex="-1" hidden>
+      <p data-i18n="instructions">On your turn click any stick to select it and all sticks to its right. Hovering previews the sticks that clicking would newly select. Extend your selection one stick at a time to the left, or click the leftmost selected stick to deselect it. Use Clear selection to start over or choose another row. Then press End turn to remove the selected sticks and pass control to your opponent. Before a game, choose whether the player who removes the last stick wins or loses. To play with a keyboard, use Tab or Shift+Tab to move between controls and Space or Enter to activate them.</p>
+      <button type="button" class="back-button" data-action="menu"><span aria-hidden="true">&larr; </span><span data-i18n="back">Back</span></button>
     </section>
 
-    <section id="board-settings" class="screen" aria-label="Board settings" tabindex="-1" hidden>
+    <section id="board-settings" class="screen" aria-label="Board settings" data-i18n-aria-label="boardSettings" tabindex="-1" hidden>
       <div>
-        <h2>Game setup</h2>
-        <p class="screen-description">Choose how you want to play.</p>
+        <h2 data-i18n="gameSetup">Game setup</h2>
+        <p class="screen-description" data-i18n="setupDescription">Choose how you want to play.</p>
       </div>
       <p id="setup-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <form id="board-form">
         <fieldset class="board-presets">
-          <legend>Board layout</legend>
+          <legend data-i18n="boardLayout">Board layout</legend>
           <label>
             <input type="radio" name="board-preset" value="classic">
-            <span><strong>Classic</strong> <small>1, 3, 5, 7</small></span>
+            <span><strong data-i18n="classic">Classic</strong> <small>1, 3, 5, 7</small></span>
           </label>
           <label>
             <input type="radio" name="board-preset" value="short">
-            <span><strong>Short</strong> <small>1, 3, 5</small></span>
+            <span><strong data-i18n="short">Short</strong> <small>1, 3, 5</small></span>
           </label>
           <label>
             <input type="radio" name="board-preset" value="custom">
-            <span><strong>Custom</strong> <small>Choose each row</small></span>
+            <span><strong data-i18n="custom">Custom</strong> <small data-i18n="chooseEachRow">Choose each row</small></span>
           </label>
         </fieldset>
         <div id="custom-board-settings">
-          <label for="row-count">Number of rows</label>
+          <label for="row-count" data-i18n="numberRows">Number of rows</label>
           <input id="row-count" type="number" min="1" step="1" required>
           <div id="row-settings"></div>
         </div>
         <div id="one-player-settings">
           <fieldset class="board-presets">
-            <legend>Difficulty</legend>
-            <label><input type="radio" name="difficulty" value="easy" checked><span><strong>Easy</strong></span></label>
-            <label><input type="radio" name="difficulty" value="medium"><span><strong>Medium</strong></span></label>
-            <label><input type="radio" name="difficulty" value="hard"><span><strong>Hard</strong></span></label>
+            <legend data-i18n="difficulty">Difficulty</legend>
+            <label><input type="radio" name="difficulty" value="easy" checked><span><strong data-i18n="easy">Easy</strong></span></label>
+            <label><input type="radio" name="difficulty" value="medium"><span><strong data-i18n="medium">Medium</strong></span></label>
+            <label><input type="radio" name="difficulty" value="hard"><span><strong data-i18n="hard">Hard</strong></span></label>
           </fieldset>
           <fieldset class="board-presets">
-            <legend>Turn order</legend>
-            <label><input type="radio" name="first-player" value="player1" checked><span><strong>Play first</strong></span></label>
-            <label><input type="radio" name="first-player" value="cpu"><span><strong>Play second</strong></span></label>
+            <legend data-i18n="turnOrder">Turn order</legend>
+            <label><input type="radio" name="first-player" value="player1" checked><span><strong data-i18n="playFirst">Play first</strong></span></label>
+            <label><input type="radio" name="first-player" value="cpu"><span><strong data-i18n="playSecond">Play second</strong></span></label>
           </fieldset>
         </div>
-        <button class="primary-button" type="submit">Start game</button>
+        <button class="primary-button" type="submit" data-i18n="startGame">Start game</button>
       </form>
-      <button type="button" class="back-button" data-action="menu"><span aria-hidden="true">&larr; </span>Back</button>
+      <button type="button" class="back-button" data-action="menu"><span aria-hidden="true">&larr; </span><span data-i18n="back">Back</span></button>
     </section>
 
-    <section id="board-screen" class="screen board-screen" aria-label="Game board" tabindex="-1" hidden>
+    <section id="board-screen" class="screen board-screen" aria-label="Game board" data-i18n-aria-label="boardScreen" tabindex="-1" hidden>
       <div class="turn-status" role="status" aria-atomic="true">
         <h2 id="turn"></h2>
         <p id="game-feedback" class="game-feedback"></p>
       </div>
       <p id="game-board-label" class="board-label"></p>
       <p id="game-rule-label" class="rule-label"></p>
-      <div id="board" class="board" role="group" aria-label="Sticks"></div>
+      <div id="board" class="board" role="group" aria-label="Sticks" data-i18n-aria-label="sticks"></div>
       <div class="board-actions">
-        <button id="hint" class="small-button" type="button" data-action="hint" hidden><span aria-hidden="true">&#128161;</span> Get a hint</button>
-        <button id="clear-selection" type="button" disabled>Clear selection</button>
-        <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" disabled>End turn &rarr;</button>
+        <button id="hint" class="small-button" type="button" data-action="hint" hidden><span aria-hidden="true">&#128161;</span> <span data-i18n="getHint">Get a hint</span></button>
+        <button id="clear-selection" type="button" disabled data-i18n="clearSelection">Clear selection</button>
+        <button id="confirm" class="confirm" type="button" aria-label="Remove selected sticks and end turn" data-i18n-aria-label="removeSelected" disabled><span data-i18n="endTurn">End turn</span> &rarr;</button>
       </div>
     </section>
 
-    <section id="result" class="screen" aria-label="Game over" aria-describedby="winner" tabindex="-1" hidden>
+    <section id="result" class="screen" aria-label="Game over" data-i18n-aria-label="gameOver" aria-describedby="winner" tabindex="-1" hidden>
       <h2 id="winner"></h2>
       <p id="result-rule-label" class="rule-label"></p>
-      <section class="result-statistics" aria-label="Statistics">
-        <h3>Statistics</h3>
+      <section class="result-statistics" aria-label="Statistics" data-i18n-aria-label="statistics">
+        <h3 data-i18n="statistics">Statistics</h3>
         <h4 id="result-mode"></h4>
         <p id="result-score" class="result-score streak"></p>
       </section>
-      <button type="button" data-action="new">Rematch</button>
-      <button type="button" data-action="menu">Main menu</button>
+      <button type="button" data-action="new" data-i18n="rematch">Rematch</button>
+      <button type="button" data-action="menu" data-i18n="mainMenu">Main menu</button>
     </section>
 
-    <aside id="game-tools" class="game-tools" aria-label="Move history" hidden>
+    <aside id="game-tools" class="game-tools" aria-label="Move history" data-i18n-aria-label="moveHistory" hidden>
       <div class="tool-actions">
-        <button id="undo" class="small-button" type="button" data-action="undo" disabled>Undo move</button>
-        <button type="button" class="small-button" data-action="quit">Quit game</button>
+        <button id="undo" class="small-button" type="button" data-action="undo" disabled data-i18n="undoMove">Undo move</button>
+        <button type="button" class="small-button" data-action="quit" data-i18n="quitGame">Quit game</button>
       </div>
       <p id="hint-output" class="hint-output" role="status" aria-atomic="true" hidden></p>
-      <h2>Move history</h2>
+      <h2 data-i18n="moveHistory">Move history</h2>
       <ol id="move-history" class="move-history"></ol>
     </aside>
   </main>

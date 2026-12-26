@@ -1,8 +1,8 @@
 const prefix = `nim-shell:${self.registration.scope}:`;
-const cacheName = `${prefix}v5`;
+const cacheName = `${prefix}v6`;
 const files = [
   './', './index.html', './style.css', './app.mjs', './game.mjs', './cpu.mjs',
-  './storage.mjs', './scores.mjs', './settings.mjs', './manifest.json', './winter-scene.svg',
+  './storage.mjs', './scores.mjs', './settings.mjs', './i18n.mjs', './manifest.json', './winter-scene.svg',
   './santa-hat.svg', './icons/icon-192.png',
   './icons/icon-512.png'
 ];
