@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { applyMove, newGame } from '../web/game.mjs';
 import {
   dailyBoard, dayDifference, localDate, loadDailyGame, saveDailyGame,
-  loadDailyStats, recordDailyResult, dailyStatsAt, DAILY_STATS_KEY
+  loadDailyStats, recordDailyResult, dailyStatsAt, resetDailyStats, DAILY_STATS_KEY
 } from '../web/daily.mjs';
 
 function storage() {
@@ -79,6 +79,10 @@ test('results deduplicate, count wins and losses and expire after a missed day',
   assert.equal(stats.currentStreak, 1);
   assert.equal(stats.longestStreak, 2);
   assert.equal(loadDailyStats(store).lastPlayedDate, '2025-01-05');
+  finish('2024-12-30', 'cpu');
+  assert.equal(loadDailyStats(store).currentStreak, 1);
+  resetDailyStats(store);
+  assert.equal(finish('2025-01-05', 'player1').wins, 0);
   store.setItem(DAILY_STATS_KEY, '{"version":99}');
   assert.throws(() => loadDailyStats(store));
 });

@@ -86,6 +86,9 @@ let creditedGameId = null;
 let dailyDate = null;
 let dailyStats = emptyDailyStats();
 let todayGame = null;
+let dailyTransient = false;
+let dailyMenuDate = null;
+let dailySnapshot = null;
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -93,19 +96,45 @@ function showWarning(message, error) {
   warning.hidden = false;
 }
 
-function save() {
+async function save() {
   try {
-    if (dailyDate) game = saveDailyGame(window.localStorage, dailyDate, game);
-    else saveGame(window.localStorage, game);
+    if (dailyDate) {
+      const pending = game;
+      const saved = await withScoreLock(() => {
+        const current = loadDailyGame(window.localStorage, dailyDate);
+        if (JSON.stringify(current) !== dailySnapshot) return current;
+        return saveDailyGame(window.localStorage, dailyDate, pending);
+      });
+      if (!saved) throw new Error('The daily game is unavailable.');
+      dailySnapshot = JSON.stringify(saved);
+      if (saved !== pending) {
+        cancelCpu();
+        game = saved;
+        hintOutput.textContent = '';
+        screen = game.phase === 'finished' ? 'result' : 'board-screen';
+        await recordFinishedResult();
+        render();
+        scheduleCpu();
+        return false;
+      }
+    } else saveGame(window.localStorage, game);
   } catch (error) {
     showWarning(t(settings.locale, dailyDate ? 'dailyStorageError' : 'gameSavedError'), error);
   }
+  if (dailyDate === localDate()) todayGame = game;
+  return true;
 }
 
 function refreshDaily() {
+  const today = localDate();
+  if (dailyMenuDate !== today) {
+    todayGame = null;
+    dailyTransient = false;
+    dailyMenuDate = today;
+  }
   try {
     dailyStats = loadDailyStats(window.localStorage);
-    todayGame = loadDailyGame(window.localStorage, localDate());
+    todayGame = loadDailyGame(window.localStorage, today);
   } catch (error) {
     showWarning(t(settings.locale, 'dailyStorageError'), error);
   }
@@ -245,7 +274,9 @@ async function recordFinishedResult() {
     if (dailyDate) {
       dailyStats = await withScoreLock(() => {
         const saved = loadDailyGame(window.localStorage, dailyDate);
-        if (saved?.phase === 'finished') game = saved;
+        if (!saved || saved.phase !== 'finished') throw new Error('The finished daily game was not saved.');
+        game = saved;
+        dailySnapshot = JSON.stringify(saved);
         return recordDailyResult(window.localStorage, dailyDate, game);
       });
       todayGame = dailyDate === localDate() ? game : todayGame;
@@ -318,6 +349,7 @@ function renderMoveHistory() {
     game.turn === 'cpu' || screen !== 'board-screen';
   hintOutput.hidden = Boolean(dailyDate) || hintOutput.textContent === '' || screen !== 'board-screen';
   document.querySelector('[data-action="new"]').hidden = Boolean(dailyDate);
+  document.querySelector('#result').setAttribute('aria-describedby', dailyDate ? 'winner result-score' : 'winner');
   document.querySelector('#daily-label').textContent = dailyDate
     ? t(settings.locale, 'dailyProgress', { date: dailyDate }) : '';
   document.querySelector('#game-rule-label').textContent = game
@@ -368,7 +400,7 @@ function scheduleCpu() {
     cancelCpu();
     hintOutput.textContent = '';
     game = applyMove(game, move.row, move.count);
-    save();
+    if (!await save()) return;
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
     await recordFinishedResult();
     render();
@@ -380,6 +412,7 @@ function scheduleCpu() {
 }
 
 function render() {
+  if (dailyMenuDate !== localDate()) refreshDaily();
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
   renderScores();
   onePlayerSettings.hidden = setupMode !== 'one';
@@ -422,14 +455,14 @@ function render() {
   clearSelectionButton.disabled = confirm.disabled;
 }
 
-function start(mode, first = 'player1') {
+async function start(mode, first = 'player1') {
   cancelCpu();
   dailyDate = null;
   hintOutput.textContent = '';
   game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes, true, rule);
   buildBoard(game.initialRows);
   screen = 'board-screen';
-  save();
+  await save();
   render();
   scheduleCpu();
 }
@@ -559,25 +592,25 @@ motionPreference.addEventListener('change', () => {
   }
 });
 
-board.addEventListener('click', event => {
+board.addEventListener('click', async event => {
   const button = event.target.closest('button');
-  if (!button || !game) return;
+  if (!button || !game || scoreBusy) return;
   const next = selectStick(game, Number(button.dataset.row), Number(button.dataset.index));
   if (next !== game) {
     game = next;
     hintOutput.textContent = '';
-    save();
+    if (!await save()) return;
     render();
   }
 });
 
-clearSelectionButton.addEventListener('click', () => {
-  if (!game) return;
+clearSelectionButton.addEventListener('click', async () => {
+  if (!game || scoreBusy) return;
   const next = clearSelection(game);
   if (next === game) return;
   game = next;
   hintOutput.textContent = '';
-  save();
+  if (!await save()) return;
   render();
   document.getElementById('board-screen').focus({ preventScroll: true });
 });
@@ -589,7 +622,7 @@ confirm.addEventListener('click', async () => {
   if (next === game) return;
   hintOutput.textContent = '';
   game = next;
-  save();
+  if (!await save()) return;
   screen = game.phase === 'finished' ? 'result' : 'board-screen';
   await recordFinishedResult();
   render();
@@ -610,7 +643,7 @@ document.addEventListener('click', async event => {
     cancelCpu();
     hintOutput.textContent = '';
     game = undone;
-    if (!finished) save();
+    if (!finished && !await save()) return;
     screen = 'board-screen';
     render();
     scheduleCpu();
@@ -682,26 +715,34 @@ document.addEventListener('click', async event => {
     const date = localDate();
     let selected;
     try {
-      selected = await withScoreLock(() => {
-        const stats = loadDailyStats(window.localStorage);
-        const saved = loadDailyGame(window.localStorage, date);
-        if (saved) return saved;
-        if (Object.hasOwn(stats.results, date) || stats.ignored.includes(date)) {
-          throw new Error('The completed daily game is unavailable.');
-        }
-        const created = newGame('one', 'hard', 'player1', dailyBoard(date), false, rule);
-        created.id = `daily-${date}`;
-        return saveDailyGame(window.localStorage, date, created);
-      });
-      window.localStorage.setItem(DAILY_ACTIVE_KEY, date);
+      if (dailyTransient && todayGame && date === localDate()) {
+        selected = todayGame;
+      } else {
+        selected = await withScoreLock(() => {
+          const stats = loadDailyStats(window.localStorage);
+          const saved = loadDailyGame(window.localStorage, date);
+          if (saved) return saved;
+          if (Object.hasOwn(stats.results, date) || stats.ignored.includes(date)) {
+            throw new Error('The completed daily game is unavailable.');
+          }
+          const created = newGame('one', 'hard', 'player1', dailyBoard(date), false, rule);
+          created.id = `daily-${date}`;
+          return saveDailyGame(window.localStorage, date, created);
+        });
+        window.localStorage.setItem(DAILY_ACTIVE_KEY, date);
+      }
     } catch (error) {
       showWarning(t(settings.locale, 'dailyStorageError'), error);
-      return;
+      if (!['SecurityError', 'QuotaExceededError'].includes(error?.name)) return;
+      dailyTransient = true;
+      selected ??= newGame('one', 'hard', 'player1', dailyBoard(date), false, rule);
+      selected.id = `daily-${date}`;
     }
     cancelCpu();
     hintOutput.textContent = '';
     dailyDate = date;
     game = selected;
+    dailySnapshot = JSON.stringify(selected);
     creditedGameId = null;
     todayGame = selected;
     buildBoard(game.initialRows);
@@ -719,11 +760,12 @@ document.addEventListener('click', async event => {
     settingsFeedback.textContent = '';
     screen = 'settings';
   } else if (action === 'menu' || action === 'quit') {
-    if (game?.phase === 'finished' && !await recordFinishedResult()) return;
+    if (game?.phase === 'finished' && !await recordFinishedResult() && !dailyDate) return;
     cancelCpu();
     const wasDaily = Boolean(dailyDate);
     game = null;
     dailyDate = null;
+    dailySnapshot = null;
     setupMode = null;
     difficulty = null;
     hintOutput.textContent = '';
@@ -792,9 +834,25 @@ window.addEventListener('appinstalled', () => {
   menuFeedback.textContent = t(settings.locale, 'installed');
 });
 
-window.addEventListener('storage', event => {
+window.addEventListener('storage', async event => {
   if (event.key === DAILY_STATS_KEY || event.key?.startsWith('nim-daily-game-v1:')) {
     refreshDaily();
+    if (dailyDate && event.key === `nim-daily-game-v1:${dailyDate}`) {
+      try {
+        const saved = loadDailyGame(window.localStorage, dailyDate);
+        if (saved && !scoreBusy && JSON.stringify(saved) !== dailySnapshot) {
+          cancelCpu();
+          game = saved;
+          dailySnapshot = JSON.stringify(saved);
+          hintOutput.textContent = '';
+          screen = game.phase === 'finished' ? 'result' : 'board-screen';
+          await recordFinishedResult();
+          scheduleCpu();
+        }
+      } catch (error) {
+        showWarning(t(settings.locale, 'dailyStorageError'), error);
+      }
+    }
     render();
     return;
   }
@@ -813,6 +871,7 @@ try {
     game = loadDailyGame(window.localStorage, active);
     if (!game) throw new Error('The active daily game is unavailable.');
     dailyDate = active;
+    dailySnapshot = JSON.stringify(game);
   } else game = loadGame(window.localStorage);
   if (game) {
     if (!dailyDate) {
