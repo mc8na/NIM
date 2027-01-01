@@ -5,6 +5,18 @@ export const LOCALES = Object.freeze({
 });
 
 const en = {
+  dailyChallenge: 'Daily Challenge',
+  dailyPlay: 'Play Daily Challenge',
+  dailyContinue: 'Continue Daily Challenge ({date})',
+  dailyView: "View Today's Result",
+  dailyStats: 'Wins: {wins} · Losses: {losses}\nCurrent streak: {current} · Longest streak: {longest}',
+  dailyStreakRules: 'Streaks count consecutive local calendar days with wins. A loss or missed day resets the streak.',
+  dailyLoss: 'You lost today’s challenge.',
+  dailyProgress: 'Daily Challenge for {date}',
+  dailyStorageError: 'Daily challenge storage is unavailable or invalid. Progress and streaks may not be saved.',
+  resetDaily: 'Reset daily statistics',
+  resetDailyConfirm: 'Reset daily statistics? Completed challenges cannot be replayed.',
+  resetDailyDone: 'Daily statistics were reset.',
   eyebrow: 'A game of strategy',
   dismiss: 'Dismiss',
   mainMenu: 'Main menu',
@@ -110,6 +122,18 @@ const en = {
 };
 
 const es = {
+  dailyChallenge: 'Desafío diario',
+  dailyPlay: 'Jugar al desafío diario',
+  dailyContinue: 'Continuar el desafío diario ({date})',
+  dailyView: 'Ver el resultado de hoy',
+  dailyStats: 'Victorias: {wins} · Derrotas: {losses}\nRacha actual: {current} · Racha más larga: {longest}',
+  dailyStreakRules: 'Las rachas cuentan días locales consecutivos con victorias. Una derrota o un día sin jugar reinicia la racha.',
+  dailyLoss: 'Perdiste el desafío de hoy.',
+  dailyProgress: 'Desafío diario del {date}',
+  dailyStorageError: 'El almacenamiento del desafío diario no está disponible o no es válido. Es posible que no se guarden el progreso y las rachas.',
+  resetDaily: 'Restablecer estadísticas diarias',
+  resetDailyConfirm: '¿Restablecer las estadísticas diarias? No se pueden repetir los desafíos terminados.',
+  resetDailyDone: 'Se restablecieron las estadísticas diarias.',
   eyebrow: 'Un juego de estrategia',
   dismiss: 'Cerrar',
   mainMenu: 'Menú principal',
@@ -215,6 +239,18 @@ const es = {
 };
 
 const fr = {
+  dailyChallenge: 'Défi quotidien',
+  dailyPlay: 'Jouer au défi quotidien',
+  dailyContinue: 'Continuer le défi quotidien ({date})',
+  dailyView: 'Voir le résultat du jour',
+  dailyStats: 'Victoires : {wins} · Défaites : {losses}\nSérie actuelle : {current} · Plus longue série : {longest}',
+  dailyStreakRules: 'Les séries comptent les jours locaux consécutifs gagnés. Une défaite ou un jour manqué remet la série à zéro.',
+  dailyLoss: 'Vous avez perdu le défi du jour.',
+  dailyProgress: 'Défi quotidien du {date}',
+  dailyStorageError: 'Le stockage du défi quotidien est indisponible ou invalide. La progression et les séries pourraient ne pas être enregistrées.',
+  resetDaily: 'Réinitialiser les statistiques quotidiennes',
+  resetDailyConfirm: 'Réinitialiser les statistiques quotidiennes ? Les défis terminés ne peuvent pas être rejoués.',
+  resetDailyDone: 'Les statistiques quotidiennes ont été réinitialisées.',
   eyebrow: "Jeu de stratégie",
   dismiss: 'Fermer',
   mainMenu: 'Menu principal',

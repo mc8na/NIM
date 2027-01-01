@@ -1,5 +1,26 @@
 # NIM
 
+### Daily challenge board contract
+
+Each local calendar date is represented as `YYYY-MM-DD` and has ID
+`daily-YYYY-MM-DD`. To generate its board, hash the ASCII date with 32-bit
+FNV-1a (offset 2166136261, multiplier 16777619). The row count is
+`3 + hash % 4`. For each row, update the unsigned 32-bit hash with
+`hash = hash * 1664525 + 1013904223`, then use `1 + hash % 12` sticks.
+Arithmetic wraps modulo 2³². This contract is independent of locale, time
+zone, settings, and random state. Saved boards remain authoritative.
+
+| Date | Rows |
+| --- | --- |
+| 2024-02-29 | 8, 7, 2 |
+| 2025-01-01 | 6, 1, 8, 11, 2 |
+| 2026-12-31 | 4, 11, 2 |
+| 2027-01-01 | 4, 7, 2 |
+
+Daily streaks count consecutive local calendar days with wins only. Losing or
+missing a day resets the current streak; daily statistics are separate from
+normal game statistics.
+
 A Nim game for the web and desktop. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 any stick to select it and all sticks to its right in one row, then press

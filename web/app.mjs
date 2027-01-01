@@ -9,6 +9,10 @@ import {
   SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoResult
 } from './scores.mjs';
 import { applyStaticTranslations, normalizeLocale, t } from './i18n.mjs';
+import {
+  DAILY_STATS_KEY, DAILY_ACTIVE_KEY, dailyBoard, localDate, loadDailyGame, saveDailyGame,
+  emptyDailyStats, loadDailyStats, dailyStatsAt, recordDailyResult, resetDailyStats
+} from './daily.mjs';
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
   navigator.serviceWorker.register('./sw.js').catch(error => console.error('Offline support unavailable:', error));
@@ -79,6 +83,9 @@ let cpuPreview = null;
 let installPrompt = null;
 let scoreBusy = false;
 let creditedGameId = null;
+let dailyDate = null;
+let dailyStats = emptyDailyStats();
+let todayGame = null;
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -88,9 +95,19 @@ function showWarning(message, error) {
 
 function save() {
   try {
-    saveGame(window.localStorage, game);
+    if (dailyDate) game = saveDailyGame(window.localStorage, dailyDate, game);
+    else saveGame(window.localStorage, game);
   } catch (error) {
-    showWarning(t(settings.locale, 'gameSavedError'), error);
+    showWarning(t(settings.locale, dailyDate ? 'dailyStorageError' : 'gameSavedError'), error);
+  }
+}
+
+function refreshDaily() {
+  try {
+    dailyStats = loadDailyStats(window.localStorage);
+    todayGame = loadDailyGame(window.localStorage, localDate());
+  } catch (error) {
+    showWarning(t(settings.locale, 'dailyStorageError'), error);
   }
 }
 
@@ -115,6 +132,7 @@ function playerName(player) {
 }
 
 function winnerMessage() {
+  if (dailyDate && game.winner === 'cpu') return t(settings.locale, 'dailyLoss');
   return game.mode === 'one' && game.winner === 'player1'
     ? t(settings.locale, 'youWin')
     : t(settings.locale, 'playerWins', { player: playerName(game.winner) });
@@ -165,13 +183,22 @@ function renderScores() {
   twoPlayerScore.textContent = statisticsText(
     'two', t(settings.locale, 'player1'), 'player1', t(settings.locale, 'player2'), 'player2'
   );
+  const displayed = dailyStatsAt(dailyStats, localDate());
+  const dailyText = t(settings.locale, 'dailyStats', {
+    wins: displayed.wins, losses: displayed.losses,
+    current: displayed.currentStreak, longest: displayed.longestStreak
+  });
+  document.querySelector('#daily-score').textContent = dailyText;
+  document.querySelector('#daily-action').textContent = t(settings.locale,
+    todayGame?.phase === 'finished' ? 'dailyView' : todayGame ? 'dailyContinue' : 'dailyPlay',
+    { date: localDate() });
   const hasScores = scores.one.player1 > 0 || scores.one.cpu > 0 ||
     scores.two.player1 > 0 || scores.two.player2 > 0;
   document.querySelector('[data-action="reset-scores"]').disabled = !hasScores;
   resultMode.textContent = game
-    ? t(settings.locale, game.mode === 'one' ? 'onePlayer' : 'twoPlayer')
+    ? t(settings.locale, dailyDate ? 'dailyChallenge' : game.mode === 'one' ? 'onePlayer' : 'twoPlayer')
     : '';
-  resultScore.textContent = game
+  resultScore.textContent = dailyDate ? dailyText : game
     ? (game.mode === 'one' ? onePlayerScore.textContent : twoPlayerScore.textContent)
     : '';
 }
@@ -215,11 +242,20 @@ async function recordFinishedResult() {
   if (creditedGameId === game.id) return true;
   try {
     const finished = game;
-    scores = await withScoreLock(() => recordStoredResult(window.localStorage, finished));
+    if (dailyDate) {
+      dailyStats = await withScoreLock(() => {
+        const saved = loadDailyGame(window.localStorage, dailyDate);
+        if (saved?.phase === 'finished') game = saved;
+        return recordDailyResult(window.localStorage, dailyDate, game);
+      });
+      todayGame = dailyDate === localDate() ? game : todayGame;
+    } else {
+      scores = await withScoreLock(() => recordStoredResult(window.localStorage, finished));
+    }
     creditedGameId = finished.id;
     return true;
   } catch (error) {
-    showWarning(t(settings.locale, 'scoreAddError'), error);
+    showWarning(t(settings.locale, dailyDate ? 'dailyStorageError' : 'scoreAddError'), error);
     return false;
   }
 }
@@ -273,13 +309,17 @@ function renderMoveHistory() {
       moveHistory.append(item);
     }
   }
-  undoButton.disabled = undoMoveCount() === 0;
+  undoButton.hidden = Boolean(dailyDate && game?.phase === 'finished');
+  undoButton.disabled = undoMoveCount() === 0 || Boolean(dailyDate && game?.phase === 'finished');
   ruleInputs.forEach(input => { input.checked = input.value === rule; });
-  hintButton.hidden = screen !== 'board-screen';
+  hintButton.hidden = Boolean(dailyDate) || screen !== 'board-screen';
   document.querySelector('[data-action="quit"]').hidden = screen !== 'board-screen';
-  hintButton.disabled = !game || game.phase !== 'playing' ||
+  hintButton.disabled = Boolean(dailyDate) || !game || game.phase !== 'playing' ||
     game.turn === 'cpu' || screen !== 'board-screen';
-  hintOutput.hidden = hintOutput.textContent === '' || screen !== 'board-screen';
+  hintOutput.hidden = Boolean(dailyDate) || hintOutput.textContent === '' || screen !== 'board-screen';
+  document.querySelector('[data-action="new"]').hidden = Boolean(dailyDate);
+  document.querySelector('#daily-label').textContent = dailyDate
+    ? t(settings.locale, 'dailyProgress', { date: dailyDate }) : '';
   document.querySelector('#game-rule-label').textContent = game
     ? `${t(settings.locale, 'rule')}: ${ruleDescription(game.rule)}`
     : '';
@@ -355,7 +395,7 @@ function render() {
     ? t(settings.locale, game.turn === 'player1' ? 'yourTurn' : 'cpuTurn')
     : playerName(game.turn);
   document.querySelector('#game-board-label').textContent =
-    `${t(settings.locale, 'board')}: ${boardDescription(boardPreset, game.initialRows)}`;
+    `${t(settings.locale, 'board')}: ${boardDescription(dailyDate ? boardPresetForRows(game.initialRows) : boardPreset, game.initialRows)}`;
   document.querySelector('#winner').textContent = game.winner ? winnerMessage() : '';
   for (const [row, element] of [...board.querySelectorAll('.row')].entries()) {
     element.style.setProperty('--remaining', game.rows[row]);
@@ -384,6 +424,7 @@ function render() {
 
 function start(mode, first = 'player1') {
   cancelCpu();
+  dailyDate = null;
   hintOutput.textContent = '';
   game = newGame(mode, mode === 'one' ? difficulty : null, first, rowSizes, true, rule);
   buildBoard(game.initialRows);
@@ -560,6 +601,7 @@ document.addEventListener('click', async event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action || scoreBusy) return;
   if (action === 'undo') {
+    if (dailyDate && game?.phase === 'finished') return;
     const count = undoMoveCount();
     if (count === 0) return;
     const finished = game.phase === 'finished';
@@ -575,7 +617,7 @@ document.addEventListener('click', async event => {
     return;
   }
   if (action === 'hint') {
-    if (!game || game.phase !== 'playing' ||
+    if (dailyDate || !game || game.phase !== 'playing' ||
         game.turn === 'cpu' || screen !== 'board-screen') return;
     const hint = getHint(game.rows, Math.random, game.rule);
     let explanation;
@@ -625,6 +667,50 @@ document.addEventListener('click', async event => {
     }
     return;
   }
+  if (action === 'reset-daily') {
+    if (!window.confirm(t(settings.locale, 'resetDailyConfirm'))) return;
+    try {
+      dailyStats = await withScoreLock(() => resetDailyStats(window.localStorage));
+      menuFeedback.textContent = t(settings.locale, 'resetDailyDone');
+      render();
+    } catch (error) {
+      showWarning(t(settings.locale, 'dailyStorageError'), error);
+    }
+    return;
+  }
+  if (action === 'daily') {
+    const date = localDate();
+    let selected;
+    try {
+      selected = await withScoreLock(() => {
+        const stats = loadDailyStats(window.localStorage);
+        const saved = loadDailyGame(window.localStorage, date);
+        if (saved) return saved;
+        if (Object.hasOwn(stats.results, date) || stats.ignored.includes(date)) {
+          throw new Error('The completed daily game is unavailable.');
+        }
+        const created = newGame('one', 'hard', 'player1', dailyBoard(date), false, rule);
+        created.id = `daily-${date}`;
+        return saveDailyGame(window.localStorage, date, created);
+      });
+      window.localStorage.setItem(DAILY_ACTIVE_KEY, date);
+    } catch (error) {
+      showWarning(t(settings.locale, 'dailyStorageError'), error);
+      return;
+    }
+    cancelCpu();
+    hintOutput.textContent = '';
+    dailyDate = date;
+    game = selected;
+    creditedGameId = null;
+    todayGame = selected;
+    buildBoard(game.initialRows);
+    screen = game.phase === 'finished' ? 'result' : 'board-screen';
+    await recordFinishedResult();
+    render();
+    scheduleCpu();
+    return;
+  }
   if (action === 'quit' && !window.confirm(t(settings.locale, 'quitConfirm'))) return;
   if (action === 'settings-back') {
     settingsFeedback.textContent = '';
@@ -635,11 +721,20 @@ document.addEventListener('click', async event => {
   } else if (action === 'menu' || action === 'quit') {
     if (game?.phase === 'finished' && !await recordFinishedResult()) return;
     cancelCpu();
+    const wasDaily = Boolean(dailyDate);
     game = null;
+    dailyDate = null;
     setupMode = null;
     difficulty = null;
     hintOutput.textContent = '';
-    clearSaved();
+    if (wasDaily) {
+      try {
+        window.localStorage.removeItem(DAILY_ACTIVE_KEY);
+      } catch (error) {
+        showWarning(t(settings.locale, 'dailyStorageError'), error);
+      }
+      refreshDaily();
+    } else clearSaved();
     menuFeedback.textContent = '';
     setupFeedback.textContent = '';
     screen = 'menu';
@@ -657,6 +752,7 @@ document.addEventListener('click', async event => {
     screen = 'board-settings';
   }
   else if (action === 'new') {
+    if (dailyDate) return;
     if (!await recordFinishedResult()) return;
     const mode = game.mode;
     const first = game.initialTurn;
@@ -697,6 +793,11 @@ window.addEventListener('appinstalled', () => {
 });
 
 window.addEventListener('storage', event => {
+  if (event.key === DAILY_STATS_KEY || event.key?.startsWith('nim-daily-game-v1:')) {
+    refreshDaily();
+    render();
+    return;
+  }
   if (event.key !== SCORES_KEY) return;
   try {
     scores = loadScores(window.localStorage);
@@ -707,18 +808,26 @@ window.addEventListener('storage', event => {
 });
 
 try {
-  game = loadGame(window.localStorage);
+  const active = window.localStorage.getItem(DAILY_ACTIVE_KEY);
+  if (active) {
+    game = loadDailyGame(window.localStorage, active);
+    if (!game) throw new Error('The active daily game is unavailable.');
+    dailyDate = active;
+  } else game = loadGame(window.localStorage);
   if (game) {
-    difficulty = game.difficulty;
-    rowSizes = [...game.initialRows];
-    rule = game.rule;
-    boardPreset = boardPresetForRows(rowSizes);
+    if (!dailyDate) {
+      difficulty = game.difficulty;
+      rowSizes = [...game.initialRows];
+      rule = game.rule;
+      boardPreset = boardPresetForRows(rowSizes);
+    }
     buildBoard(game.initialRows);
     screen = game.phase === 'finished' ? 'result' : 'board-screen';
   }
 } catch (error) {
   showWarning(t(settings.locale, 'gameRestoredError'), error);
 }
+refreshDaily();
 try {
   scores = loadScores(window.localStorage);
 } catch (error) {
