@@ -205,3 +205,26 @@ export function resetPuzzleProgress(storage) {
   clearPuzzleGame(storage);
   return next;
 }
+
+export function recoverPuzzleProgress(storage) {
+  const rawProgress = storage.getItem(PUZZLE_PROGRESS_KEY);
+  const rawGame = storage.getItem(PUZZLE_GAME_KEY);
+  const ignoredGameIds = new Set();
+  try {
+    const progress = JSON.parse(rawProgress);
+    if (validateProgress(progress)) {
+      for (const id of progress.ignoredGameIds) ignoredGameIds.add(id);
+      for (const result of progress.results) ignoredGameIds.add(result.id);
+    }
+  } catch { /* The damaged progress cannot supply trusted IDs. */ }
+  try {
+    const snapshot = JSON.parse(rawGame);
+    const puzzle = puzzleByLevel(snapshot?.level);
+    if (snapshot?.version === 1 && puzzle && snapshot.puzzleId === puzzle.id &&
+        validPuzzleGame(puzzle, snapshot.game)) ignoredGameIds.add(snapshot.game.id);
+  } catch { /* The damaged game cannot supply a trusted ID. */ }
+  const next = calculate([], [...ignoredGameIds]);
+  storage.setItem(PUZZLE_PROGRESS_KEY, JSON.stringify(next));
+  clearPuzzleGame(storage);
+  return next;
+}

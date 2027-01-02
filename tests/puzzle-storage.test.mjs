@@ -5,7 +5,7 @@ import { analyzePosition } from '../web/cpu.mjs';
 import { PUZZLES } from '../web/puzzles.mjs';
 import {
   emptyPuzzleProgress, loadPuzzleProgress, recordPuzzleResult,
-  loadPuzzleGame, savePuzzleGame, clearPuzzleGame, resetPuzzleProgress,
+  loadPuzzleGame, savePuzzleGame, clearPuzzleGame, resetPuzzleProgress, recoverPuzzleProgress,
   isPuzzleCompleted, puzzleMoveQuality
 } from '../web/puzzle-storage.mjs';
 
@@ -169,6 +169,27 @@ test('reset ignores the saved active game even if a stale tab later finishes it'
   assert.equal(isPuzzleCompleted(first, completed), true);
   assert.equal(recordPuzzleResult(store, completed, first).unlockedLevel, 1);
   assert.equal(loadPuzzleProgress(store).results.length, 0);
+});
+
+test('corrupt-save recovery retains trustworthy game IDs and leaves other data untouched', () => {
+  const first = PUZZLES[0];
+  for (const damaged of ['nim-puzzle-progress-v1', 'nim-puzzle-game-v1']) {
+    const store = storage();
+    const finished = win(first);
+    const active = gameFor(first);
+    recordPuzzleResult(store, finished, first);
+    savePuzzleGame(store, first, active);
+    store.setItem('nim-game-v1', 'normal');
+    store.setItem('nim-daily-challenge-stats-v1', 'daily');
+    store.setItem(damaged, '{');
+    recoverPuzzleProgress(store);
+    const stale = damaged === 'nim-puzzle-progress-v1' ? applyMove(active, 0, 1) : finished;
+    assert.equal(recordPuzzleResult(store, stale, first).unlockedLevel, 1);
+    assert.equal(loadPuzzleProgress(store).results.length, 0);
+    assert.equal(loadPuzzleGame(store), null);
+    assert.equal(store.getItem('nim-game-v1'), 'normal');
+    assert.equal(store.getItem('nim-daily-challenge-stats-v1'), 'daily');
+  }
 });
 
 test('invalid and blocked storage failures propagate', () => {

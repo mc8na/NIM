@@ -6,7 +6,7 @@ import { randomMove, mediumMove, hardMove, getHint, analyzePosition } from './cp
 import { PUZZLES, puzzleByLevel } from './puzzles.mjs';
 import {
   loadPuzzleProgress, emptyPuzzleProgress, recordPuzzleResult, loadPuzzleGame,
-  savePuzzleGame, clearPuzzleGame, resetPuzzleProgress, isPuzzleCompleted, puzzleMoveQuality
+  savePuzzleGame, resetPuzzleProgress, recoverPuzzleProgress, isPuzzleCompleted, puzzleMoveQuality
 } from './puzzle-storage.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings.mjs';
@@ -106,16 +106,35 @@ let puzzleSnapshot = JSON.stringify(null);
 let puzzleProgressSnapshot = JSON.stringify(puzzleProgress);
 let puzzleFeedback = '';
 let puzzleRefreshPending = false;
+let puzzleRecoverySnapshot = null;
+let puzzleCpuRetry = false;
 
 function refreshPuzzles() {
-  puzzleProgress = loadPuzzleProgress(window.localStorage);
-  puzzleSaved = loadPuzzleGame(window.localStorage);
+  const progress = loadPuzzleProgress(window.localStorage);
+  const saved = loadPuzzleGame(window.localStorage);
+  puzzleProgress = progress;
+  puzzleSaved = saved;
   puzzleSnapshot = JSON.stringify(puzzleSaved);
   puzzleProgressSnapshot = JSON.stringify(puzzleProgress);
+  puzzleRecoverySnapshot = null;
+}
+
+function puzzleStorageSnapshot() {
+  return [PUZZLE_PROGRESS_KEY, PUZZLE_GAME_KEY, PUZZLE_ACTIVE_KEY]
+    .map(key => window.localStorage.getItem(key));
+}
+
+function enterPuzzleRecovery() {
+  puzzleRecoverySnapshot = puzzleStorageSnapshot();
+  puzzleProgress = emptyPuzzleProgress();
+  puzzleSaved = null;
+  screen = 'puzzle-browser';
+  render();
 }
 
 function adoptPuzzle(saved) {
   cancelCpu();
+  puzzleCpuRetry = false;
   puzzleSaved = saved;
   puzzleSnapshot = JSON.stringify(saved);
   hintOutput.textContent = '';
@@ -133,6 +152,8 @@ function adoptPuzzle(saved) {
 
 function renderPuzzles() {
   const container = document.querySelector('#puzzle-levels');
+  const focusedLevel = container.contains(document.activeElement)
+    ? document.activeElement.dataset.level : null;
   container.replaceChildren();
   for (const entry of PUZZLES) {
     const card = document.createElement('article');
@@ -151,12 +172,17 @@ function renderPuzzles() {
     button.type = 'button';
     button.dataset.action = 'puzzle-start';
     button.dataset.level = entry.level;
-    button.disabled = entry.level > puzzleProgress.unlockedLevel;
+    button.disabled = Boolean(puzzleRecoverySnapshot) || entry.level > puzzleProgress.unlockedLevel;
     button.textContent = t(settings.locale, puzzleSaved?.puzzle.id === entry.id &&
       puzzleSaved.game.phase === 'playing' ? 'puzzleContinue' : 'puzzlePlay');
     button.setAttribute('aria-label', `${heading.textContent}: ${button.textContent}${status.textContent ? `, ${status.textContent}` : ''}`);
     card.append(heading, description, status, button);
     container.append(card);
+  }
+  if (focusedLevel) {
+    const button = container.querySelector(`[data-level="${focusedLevel}"]`);
+    (button && !button.disabled ? button : document.querySelector('#puzzle-browser'))
+      .focus({ preventScroll: true });
   }
 }
 
@@ -233,7 +259,10 @@ async function save() {
   } catch (error) {
     showWarning(t(settings.locale, puzzle ? 'puzzleError' : dailyDate ? 'dailyStorageError' : 'gameSavedError'), error);
     if (puzzle) {
-      try { adoptPuzzle(loadPuzzleGame(window.localStorage)); } catch { cancelCpu(); }
+      try {
+        adoptPuzzle(loadPuzzleGame(window.localStorage));
+        puzzleCpuRetry = Boolean(game && game.phase === 'playing' && game.turn === 'cpu');
+      } catch { cancelCpu(); }
       render();
       return false;
     }
@@ -506,6 +535,8 @@ function renderMoveHistory() {
   const moveFeedback = document.querySelector('#puzzle-move-feedback');
   moveFeedback.hidden = !puzzle || !puzzleFeedback;
   moveFeedback.textContent = puzzleFeedback ? t(settings.locale, puzzleFeedback) : '';
+  document.querySelector('[data-action="puzzle-cpu-retry"]').hidden = !puzzleCpuRetry ||
+    !puzzle || screen !== 'board-screen' || game?.turn !== 'cpu';
   let hasDailyResult = false;
   if (dailyDate && game?.phase === 'finished') {
     try {
@@ -573,6 +604,7 @@ function setBoardPreset(preset, sizes = rowSizes) {
 
 function scheduleCpu() {
   cancelCpu();
+  puzzleCpuRetry = false;
   if (screen !== 'board-screen' || game.phase !== 'playing' || game.turn !== 'cpu') return;
   const move = game.difficulty === 'easy'
     ? randomMove(game.rows)
@@ -959,7 +991,17 @@ document.addEventListener('click', async event => {
       render();
     } catch (error) {
       showWarning(t(settings.locale, 'puzzleError'), error);
+      try {
+        enterPuzzleRecovery();
+      } catch {
+        // Storage is unavailable, rather than a readable damaged save.
+      }
     }
+    return;
+  }
+  if (action === 'puzzle-cpu-retry' && puzzleCpuRetry && puzzle && game?.turn === 'cpu') {
+    scheduleCpu();
+    render();
     return;
   }
   if (action === 'puzzle-menu') {
@@ -971,8 +1013,15 @@ document.addEventListener('click', async event => {
     if (!window.confirm(t(settings.locale, 'puzzleResetConfirm'))) return;
     const expectedGame = puzzleSnapshot;
     const expectedProgress = puzzleProgressSnapshot;
+    const recoverySnapshot = puzzleRecoverySnapshot;
     try {
       const reset = await withScoreLock(() => {
+        if (recoverySnapshot) {
+          if (JSON.stringify(puzzleStorageSnapshot()) !== JSON.stringify(recoverySnapshot)) return false;
+          recoverPuzzleProgress(window.localStorage);
+          window.localStorage.removeItem(PUZZLE_ACTIVE_KEY);
+          return true;
+        }
         const progress = loadPuzzleProgress(window.localStorage);
         const saved = loadPuzzleGame(window.localStorage);
         if (JSON.stringify(progress) !== expectedProgress ||
@@ -981,7 +1030,12 @@ document.addEventListener('click', async event => {
         window.localStorage.removeItem(PUZZLE_ACTIVE_KEY);
         return true;
       });
-      refreshPuzzles();
+      try {
+        refreshPuzzles();
+      } catch (error) {
+        if (reset) throw error;
+        puzzleRecoverySnapshot = puzzleStorageSnapshot();
+      }
       document.querySelector('#puzzle-browser-feedback').textContent = t(settings.locale,
         reset ? 'puzzleReset' : 'puzzleChanged');
       render();
@@ -1237,6 +1291,9 @@ window.addEventListener('storage', async event => {
       render();
     } catch (error) {
       showWarning(t(settings.locale, 'puzzleError'), error);
+      if (screen === 'puzzle-browser') {
+        try { enterPuzzleRecovery(); } catch { /* Storage is unavailable. */ }
+      }
     }
     return;
   }

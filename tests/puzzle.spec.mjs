@@ -75,6 +75,106 @@ test('corrupt puzzle progress does not prevent restoring a normal game', async (
   await expect(page.locator('#puzzle-label')).toBeEmpty();
 });
 
+for (const key of ['nim-puzzle-progress-v1', 'nim-puzzle-game-v1']) {
+  test(`confirmed reset recovers corrupt ${key} without changing other saves`, async ({ page }) => {
+    await page.goto('/');
+    await page.evaluate(key => {
+      localStorage.setItem(key, '{');
+      localStorage.setItem('nim-game-v1', 'normal');
+      localStorage.setItem('nim-scores-v1', 'scores');
+      localStorage.setItem('nim-daily-challenge-stats-v1', 'daily');
+    }, key);
+    await page.locator('[data-action="puzzles"]').click();
+    await expect(page.locator('#puzzle-browser')).toBeVisible();
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.locator('[data-action="reset-puzzles"]').click();
+    expect(await page.evaluate(key => localStorage.getItem(key), key)).toBe('{');
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('[data-action="reset-puzzles"]').click();
+    await expect(page.locator('#puzzle-browser-feedback')).toContainText('reset');
+    await page.locator('[data-level="1"]').click();
+    await expect(page.locator('#board-screen')).toBeVisible();
+    expect(await page.evaluate(() => [
+      localStorage.getItem('nim-game-v1'), localStorage.getItem('nim-scores-v1'),
+      localStorage.getItem('nim-daily-challenge-stats-v1')
+    ])).toEqual(['normal', 'scores', 'daily']);
+  });
+}
+
+test('corrupt-save recovery does not erase puzzle data changed since opening', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.setItem('nim-puzzle-progress-v1', '{'));
+  await page.locator('[data-action="puzzles"]').click();
+  await page.evaluate(async () => {
+    const { emptyPuzzleProgress } = await import('/puzzle-storage.mjs');
+    localStorage.setItem('nim-puzzle-progress-v1', JSON.stringify(emptyPuzzleProgress()));
+  });
+  const updated = await page.evaluate(() => localStorage.getItem('nim-puzzle-progress-v1'));
+  page.once('dialog', dialog => dialog.accept());
+  await page.locator('[data-action="reset-puzzles"]').click();
+  await expect(page.locator('#puzzle-browser-feedback')).toContainText('changed');
+  expect(await page.evaluate(() => localStorage.getItem('nim-puzzle-progress-v1'))).toBe(updated);
+});
+
+test('puzzle level focus survives cross-tab puzzle and score updates', async ({ page, context }) => {
+  await page.goto('/');
+  await page.locator('[data-action="puzzles"]').click();
+  const level = page.locator('[data-level="1"]');
+  await level.focus();
+  await page.evaluate(() => {
+    window.observedStorageEvents = 0;
+    window.addEventListener('storage', () => { window.observedStorageEvents++; });
+  });
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.evaluate(async () => {
+    const { emptyPuzzleProgress } = await import('/puzzle-storage.mjs');
+    localStorage.setItem('nim-puzzle-progress-v1', JSON.stringify(emptyPuzzleProgress()));
+  });
+  await expect.poll(() => page.evaluate(() => window.observedStorageEvents)).toBe(1);
+  await expect(level).toBeFocused();
+  await other.evaluate(async () => {
+    const { emptyScores } = await import('/scores.mjs');
+    localStorage.setItem('nim-scores-v1', JSON.stringify(emptyScores()));
+  });
+  await expect.poll(() => page.evaluate(() => window.observedStorageEvents)).toBe(2);
+  await expect(level).toBeFocused();
+});
+
+test('failed CPU move can be retried after puzzle storage becomes writable', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(async () => {
+    const { puzzleByLevel } = await import('/puzzles.mjs');
+    const { newGame, applyMove } = await import('/game.mjs');
+    const { recordPuzzleResult, savePuzzleGame } = await import('/puzzle-storage.mjs');
+    const first = puzzleByLevel(1);
+    const firstGame = newGame('one', 'hard', 'player1', first.rows, true, first.rule);
+    recordPuzzleResult(localStorage, applyMove(firstGame, 0, 1), first);
+    const second = puzzleByLevel(2);
+    const game = applyMove(newGame('one', 'hard', 'player1', second.rows, true, second.rule), 0, 1);
+    savePuzzleGame(localStorage, second, game);
+    localStorage.setItem('nim-puzzle-active-v1', game.id);
+  });
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    window.blockPuzzleSave = true;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'nim-puzzle-game-v1' && window.blockPuzzleSave) throw new Error('read only');
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.reload();
+  await expect(page.locator('#storage-warning')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('#turn')).toHaveText("CPU's turn");
+  await page.locator('#dismiss-warning').click();
+  await page.locator('[data-action="puzzle-cpu-retry"]').click();
+  await expect(page.locator('#storage-warning')).toBeVisible({ timeout: 10000 });
+  await page.evaluate(() => { window.blockPuzzleSave = false; });
+  await page.locator('[data-action="puzzle-cpu-retry"]').click();
+  await expect(page.locator('#result')).toBeVisible({ timeout: 10000 });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nim-puzzle-game-v1')).game.history.length)).toBe(2);
+});
+
 test('a stale puzzle tab cannot overwrite another tab’s selection', async ({ page, context }) => {
   await page.goto('/');
   await page.locator('[data-action="puzzles"]').click();
