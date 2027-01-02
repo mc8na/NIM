@@ -46,6 +46,12 @@
       <div class="menu-links">
         <button type="button" class="small-button" data-action="instructions" data-i18n="howToPlay">How to play</button>
         <button type="button" class="small-button" data-action="settings" data-i18n="settings">Settings</button>
+        <button type="button" class="small-button" data-action="share-app" data-i18n="shareApp">Share NIM</button>
+      </div>
+      <div class="share-fallback" data-share-fallback hidden>
+        <span data-i18n="shareManual">Copy this text manually:</span>
+        <textarea readonly aria-label="Copy this text manually:" data-i18n-aria-label="shareManual"></textarea>
+        <button type="button" class="small-button" data-action="select-share" data-i18n="shareSelect">Select text</button>
       </div>
       <section class="scoreboard" aria-label="Statistics" data-i18n-aria-label="statistics">
         <h2 data-i18n="statistics">Statistics</h2>
@@ -154,12 +160,19 @@
 
     <section id="result" class="screen" aria-label="Game over" data-i18n-aria-label="gameOver" aria-describedby="winner" tabindex="-1" hidden>
       <h2 id="winner"></h2>
+      <p id="result-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <p id="result-rule-label" class="rule-label"></p>
       <section class="result-statistics" aria-label="Statistics" data-i18n-aria-label="statistics">
         <h3 data-i18n="statistics">Statistics</h3>
         <h4 id="result-mode"></h4>
         <p id="result-score" class="result-score streak"></p>
       </section>
+      <button type="button" data-action="share-result" data-i18n="shareResult" hidden>Share result</button>
+      <div class="share-fallback" data-share-fallback hidden>
+        <span data-i18n="shareManual">Copy this text manually:</span>
+        <textarea readonly aria-label="Copy this text manually:" data-i18n-aria-label="shareManual"></textarea>
+        <button type="button" class="small-button" data-action="select-share" data-i18n="shareSelect">Select text</button>
+      </div>
       <button type="button" data-action="new" data-i18n="rematch">Rematch</button>
       <button type="button" data-action="menu" data-i18n="mainMenu">Main menu</button>
     </section>

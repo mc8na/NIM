@@ -21,6 +21,13 @@ Daily streaks count consecutive local calendar days with wins only. Losing or
 missing a day resets the current streak; daily statistics are separate from
 normal game statistics.
 
+Use **Share NIM** in the main menu to invite others, or **Share result** after
+completing a Daily Challenge. Sharing uses the system share sheet when available,
+then the clipboard or selectable text as a fallback. Result text includes the
+date, outcome, move count, streak at that date, and app link, but no moves or
+board details. Sharing requires a public HTTPS deployment; local and desktop-only
+origins do not invent a public link.
+
 A Nim game for the web and desktop. Play against another person
 on the same device or against the CPU on easy, medium, or hard difficulty. Select
 any stick to select it and all sticks to its right in one row, then press

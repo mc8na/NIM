@@ -14,6 +14,8 @@ test('desktop daily challenge persists across restarts without hints', async () 
   try {
     app = await launch();
     let page = await app.firstWindow();
+    await page.getByRole('button', { name: 'Share NIM' }).click();
+    await expect(page.locator('#menu-feedback')).toHaveText('Sharing is unavailable for this app or result.');
     await page.getByRole('button', { name: 'Play Daily Challenge' }).click();
     await expect(page.locator('#board-screen')).toBeVisible();
     const date = await page.locator('#daily-label').textContent();

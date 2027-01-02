@@ -5,6 +5,20 @@ export const LOCALES = Object.freeze({
 });
 
 const en = {
+  shareApp: 'Share NIM',
+  shareResult: 'Share result',
+  shareInvitation: 'Try NIM, a game of strategy.',
+  shareDailyTitle: 'NIM Daily Challenge',
+  shareWin: 'Win',
+  shareLoss: 'Loss',
+  shareMovesOne: '{count} move',
+  shareMovesOther: '{count} moves',
+  shareStreak: 'Streak: {count}',
+  shareSuccess: 'Shared!',
+  shareCopied: 'Copied to clipboard.',
+  shareUnavailable: 'Sharing is unavailable for this app or result.',
+  shareManual: 'Copy this text manually:',
+  shareSelect: 'Select text',
   dailyChallenge: 'Daily Challenge',
   dailyPlay: 'Play Daily Challenge',
   dailyContinue: 'Continue Daily Challenge ({date})',
@@ -122,6 +136,20 @@ const en = {
 };
 
 const es = {
+  shareApp: 'Compartir NIM',
+  shareResult: 'Compartir resultado',
+  shareInvitation: 'Prueba NIM, un juego de estrategia.',
+  shareDailyTitle: 'Desafío diario de NIM',
+  shareWin: 'Victoria',
+  shareLoss: 'Derrota',
+  shareMovesOne: '{count} movimiento',
+  shareMovesOther: '{count} movimientos',
+  shareStreak: 'Racha: {count}',
+  shareSuccess: '¡Compartido!',
+  shareCopied: 'Copiado al portapapeles.',
+  shareUnavailable: 'No se puede compartir esta aplicación o resultado.',
+  shareManual: 'Copia este texto manualmente:',
+  shareSelect: 'Seleccionar texto',
   dailyChallenge: 'Desafío diario',
   dailyPlay: 'Jugar al desafío diario',
   dailyContinue: 'Continuar el desafío diario ({date})',
@@ -239,6 +267,20 @@ const es = {
 };
 
 const fr = {
+  shareApp: 'Partager NIM',
+  shareResult: 'Partager le résultat',
+  shareInvitation: 'Essayez NIM, un jeu de stratégie.',
+  shareDailyTitle: 'Défi quotidien NIM',
+  shareWin: 'Victoire',
+  shareLoss: 'Défaite',
+  shareMovesOne: '{count} coup',
+  shareMovesOther: '{count} coups',
+  shareStreak: 'Série : {count}',
+  shareSuccess: 'Partagé !',
+  shareCopied: 'Copié dans le presse-papiers.',
+  shareUnavailable: 'Le partage de cette application ou de ce résultat est indisponible.',
+  shareManual: 'Copiez ce texte manuellement :',
+  shareSelect: 'Sélectionner le texte',
   dailyChallenge: 'Défi quotidien',
   dailyPlay: 'Jouer au défi quotidien',
   dailyContinue: 'Continuer le défi quotidien ({date})',
