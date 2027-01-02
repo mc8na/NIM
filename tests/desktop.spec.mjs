@@ -10,6 +10,7 @@ test('desktop daily challenge persists across restarts without hints', async () 
     ...(executablePath ? { executablePath } : {}),
     args: ['--no-sandbox', `--user-data-dir=${profile}`, ...(executablePath ? [] : ['desktop/main.cjs'])]
   });
+
   let app;
   try {
     app = await launch();
@@ -24,6 +25,40 @@ test('desktop daily challenge persists across restarts without hints', async () 
     page = await app.firstWindow();
     await expect(page.locator('#daily-label')).toHaveText(date);
     await expect(page.locator('#hint')).toBeHidden();
+  } finally {
+    if (app) await app.close().catch(() => {});
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
+test('desktop puzzle game persists across restarts', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nim-puzzle-desktop-'));
+  const executablePath = process.env.NIM_ELECTRON_EXECUTABLE;
+  const launch = () => electron.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--no-sandbox', `--user-data-dir=${profile}`, ...(executablePath ? [] : ['desktop/main.cjs'])]
+  });
+  let app;
+  try {
+    app = await launch();
+    let page = await app.firstWindow();
+    await page.locator('[data-action="puzzles"]').click();
+    await page.locator('[data-level="1"]').click();
+    await expect(page.locator('#board-screen')).toBeVisible();
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await expect(page.locator('#board-screen')).toBeVisible();
+    await expect(page.locator('#puzzle-label')).toContainText('1');
+    await expect(page.locator('#hint')).toBeVisible();
+    await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+    await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+    await expect(page.locator('#result')).toBeVisible();
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await expect(page.locator('#result')).toBeVisible();
+    await expect(page.locator('#undo')).toBeHidden();
   } finally {
     if (app) await app.close().catch(() => {});
     await rm(profile, { recursive: true, force: true });

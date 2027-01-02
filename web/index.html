@@ -29,6 +29,8 @@
       </div>
       <div class="menu-actions">
         <button type="button" class="primary-button" data-action="daily" id="daily-action"></button>
+        <button type="button" class="primary-button" data-action="puzzles" data-i18n="puzzles">Puzzle Mode</button>
+        <p id="puzzle-menu-summary"></p>
         <button type="button" class="primary-button" data-action="one" data-i18n="onePlayer">1 Player</button>
         <button type="button" class="primary-button" data-action="two" data-i18n="twoPlayer">2 Player</button>
       </div>
@@ -72,6 +74,16 @@
         <button class="small-button" type="button" data-action="reset-scores" data-i18n="resetStatistics">Reset statistics</button>
       </section>
       <button id="install-app" class="small-button" type="button" data-action="install-app" data-i18n="downloadApp">Download app</button>
+    </section>
+
+    <section id="puzzle-browser" class="screen" aria-label="Puzzles" data-i18n-aria-label="puzzles" tabindex="-1" hidden>
+      <h2 data-i18n="puzzles">Puzzles</h2>
+      <p data-i18n="puzzleIntroduction">Win each puzzle to unlock the next level.</p>
+      <p id="puzzle-browser-summary"></p>
+      <p id="puzzle-browser-feedback" class="screen-message" role="status" aria-atomic="true"></p>
+      <div id="puzzle-levels" class="puzzle-levels"></div>
+      <button type="button" class="small-button" data-action="reset-puzzles" data-i18n="resetPuzzles">Reset puzzle progress</button>
+      <button type="button" class="back-button" data-action="puzzle-menu" data-i18n="mainMenu">Main menu</button>
     </section>
 
     <section id="settings" class="screen" aria-label="Settings" data-i18n-aria-label="settings" tabindex="-1" hidden>
@@ -145,9 +157,12 @@
     <section id="board-screen" class="screen board-screen" aria-label="Game board" data-i18n-aria-label="boardScreen" tabindex="-1" hidden>
       <div class="turn-status" role="status" aria-atomic="true">
         <p id="daily-label"></p>
+        <p id="puzzle-label"></p>
         <h2 id="turn"></h2>
         <p id="game-feedback" class="game-feedback"></p>
       </div>
+      <p id="puzzle-objective" hidden></p>
+      <p id="puzzle-move-feedback" role="status" aria-atomic="true" hidden></p>
       <p id="game-board-label" class="board-label"></p>
       <p id="game-rule-label" class="rule-label"></p>
       <div id="board" class="board" role="group" aria-label="Sticks" data-i18n-aria-label="sticks"></div>
@@ -160,13 +175,16 @@
 
     <section id="result" class="screen" aria-label="Game over" data-i18n-aria-label="gameOver" aria-describedby="winner" tabindex="-1" hidden>
       <h2 id="winner"></h2>
+      <p id="puzzle-result-label" hidden></p>
+      <p id="puzzle-result-objective" hidden></p>
       <p id="result-feedback" class="screen-message" role="status" aria-atomic="true"></p>
       <p id="result-rule-label" class="rule-label"></p>
-      <section class="result-statistics" aria-label="Statistics" data-i18n-aria-label="statistics">
+      <section id="result-statistics" class="result-statistics" aria-label="Statistics" data-i18n-aria-label="statistics">
         <h3 data-i18n="statistics">Statistics</h3>
         <h4 id="result-mode"></h4>
         <p id="result-score" class="result-score streak"></p>
       </section>
+      <p id="puzzle-result" hidden></p>
       <button type="button" data-action="share-result" data-i18n="shareResult" hidden>Share result</button>
       <div class="share-fallback" data-share-fallback hidden>
         <span data-i18n="shareManual">Copy this text manually:</span>
@@ -174,6 +192,9 @@
         <button type="button" class="small-button" data-action="select-share" data-i18n="shareSelect">Select text</button>
       </div>
       <button type="button" data-action="new" data-i18n="rematch">Rematch</button>
+      <button type="button" data-action="puzzle-retry" data-i18n="puzzleRetry" hidden>Try again</button>
+      <button type="button" data-action="puzzle-next" data-i18n="puzzleNext" hidden>Play next level</button>
+      <button type="button" data-action="puzzle-levels" data-i18n="puzzleLevels" hidden>Choose a level</button>
       <button type="button" data-action="menu" data-i18n="mainMenu">Main menu</button>
     </section>
 
