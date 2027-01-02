@@ -118,6 +118,13 @@ export function dailyStatsAt(stats, today) {
     ? { ...stats, currentStreak: 0 } : stats;
 }
 
+export function dailyStreakForDate(stats, date) {
+  dateNumber(date);
+  return calculate(Object.fromEntries(
+    Object.entries(stats.results).filter(([day]) => day <= date)
+  )).currentStreak;
+}
+
 export function recordDailyResult(storage, date, game, completedAt = new Date().toISOString()) {
   dateNumber(date);
   if (!validDailyGame(date, game) || game.phase !== 'finished' ||

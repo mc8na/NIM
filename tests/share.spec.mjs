@@ -47,11 +47,30 @@ for (const mode of ['unsupported', 'failure']) {
   });
 }
 
-test('cancellation is silent; clipboard denial exposes selectable text', async ({ page }) => {
+test('cancellation is silent and does not copy', async ({ page }) => {
   await openPublicApp(page, 'cancel');
   await page.getByRole('button', { name: 'Share NIM' }).click();
   await expect(page.locator('#menu-feedback')).toBeEmpty();
   expect(await page.evaluate(() => window.copiedText)).toBe('');
+});
+
+test('localhost does not fabricate a public app link', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Share NIM' }).click();
+  await expect(page.locator('#menu-feedback')).toHaveText('Sharing is unavailable for this app or result.');
+  await expect(page.locator('#menu textarea')).toBeHidden();
+});
+
+test('sharing feedback follows the selected language and theme', async ({ page }) => {
+  await openPublicApp(page, 'unsupported');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('radio', { name: 'Español' }).check();
+  await page.getByRole('radio', { name: 'Oscuro' }).check();
+  await page.getByRole('button', { name: 'Atrás' }).click();
+  await page.getByRole('button', { name: 'Compartir NIM' }).click();
+  await expect(page.locator('#menu-feedback')).toHaveText('Copiado al portapapeles.');
+  expect(await page.evaluate(() => window.copiedText)).toContain('Prueba NIM');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
 test('manual copy remains accessible on a narrow phone', async ({ page }) => {

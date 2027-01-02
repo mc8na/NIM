@@ -22,8 +22,35 @@ function fixture() {
 test('public URLs derive from the HTTPS application base only', () => {
   assert.equal(publicAppUrl('https://mc8na.github.io/NIM/index.html?x=1#test'), 'https://mc8na.github.io/NIM/');
   assert.equal(publicAppUrl('https://example.com/nim/app.mjs'), 'https://example.com/nim/');
-  for (const url of ['http://localhost:4173/', 'https://localhost/', 'https://192.168.1.1/', 'https://[::1]/', 'file:///app/index.html', 'https://server.local/', 'https://example.com.evil.local/']) {
+  for (const url of ['http://localhost:4173/', 'https://localhost/', 'https://192.168.1.1/', 'https://[::1]/', 'file:///app/index.html', 'https://server.local/', 'https://printer.home.arpa/', 'https://example.com:invalid/', 'https://example.com.evil.local/']) {
     assert.equal(publicAppUrl(url), null);
+  }
+});
+
+test('wins, losses, move counts and date-specific streaks are localized', () => {
+  const { date, game, stats } = fixture();
+  const url = 'https://example.com/nim/';
+  for (const winner of ['player1', 'cpu']) {
+    const finished = { ...game, rule: game.turn === winner ? 'last-wins' : 'last-loses', winner };
+    const result = { ...stats.results[date], rule: finished.rule, winner };
+    const history = {
+      ...stats, results: {
+        '2026-12-26': { winner: 'player1' },
+        [date]: result,
+        '2026-12-28': { winner: 'player1' }
+      }
+    };
+    for (const [locale, win, loss, moves, streak] of [
+      ['en', 'Win', 'Loss', 'moves', 'Streak:'],
+      ['es', 'Victoria', 'Derrota', 'movimientos', 'Racha:'],
+      ['fr', 'Victoire', 'Défaite', 'coups', 'Série :']
+    ]) {
+      const text = shareText(dailySharePayload(locale, url, date, finished, history));
+      assert.ok(text.includes(winner === 'player1' ? win : loss));
+      assert.ok(text.includes(`${game.history.length} ${moves}`));
+      assert.ok(text.includes(`${streak} ${winner === 'player1' ? 2 : 0}`));
+      assert.ok(text.includes(date));
+    }
   }
 });
 
