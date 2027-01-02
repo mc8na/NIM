@@ -117,4 +117,21 @@ test('only a persisted completed daily challenge exposes a result share', async 
   await page.reload();
   await page.getByRole('button', { name: 'Share result' }).click();
   expect((await page.evaluate(() => window.shareCalls))[0]).toEqual(payload);
+  await page.evaluate(() => localStorage.removeItem('nim-daily-challenge-stats-v1'));
+  await page.getByRole('button', { name: 'Share result' }).click();
+  await expect(page.locator('#result-feedback')).toHaveText('Sharing is unavailable for this app or result.');
+  expect(await page.evaluate(() => window.shareCalls)).toHaveLength(1);
+});
+
+test('ordinary game results do not expose daily result sharing', async ({ page }) => {
+  await openPublicApp(page);
+  await page.getByRole('button', { name: '2 Player' }).click();
+  await page.getByRole('radio', { name: /Custom/ }).check();
+  await page.getByLabel('Number of rows').fill('1');
+  await page.getByLabel('Row 1 sticks').fill('1');
+  await page.getByRole('button', { name: 'Start game' }).click();
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('[data-action="share-result"]')).toBeHidden();
 });
