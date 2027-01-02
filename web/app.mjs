@@ -9,6 +9,7 @@ import {
   SCORES_KEY, emptyScores, loadScores, saveScores, recordStoredResult, undoResult
 } from './scores.mjs';
 import { applyStaticTranslations, normalizeLocale, t } from './i18n.mjs';
+import { publicAppUrl, appSharePayload, dailySharePayload, shareText } from './share.mjs';
 import {
   DAILY_STATS_KEY, DAILY_ACTIVE_KEY, dailyBoard, localDate, loadDailyGame, saveDailyGame,
   emptyDailyStats, loadDailyStats, dailyStatsAt, recordDailyResult, resetDailyStats
@@ -42,6 +43,7 @@ const warning = document.querySelector('#storage-warning');
 const storageMessage = document.querySelector('#storage-message');
 const feedback = document.querySelector('#game-feedback');
 const menuFeedback = document.querySelector('#menu-feedback');
+const resultFeedback = document.querySelector('#result-feedback');
 const setupFeedback = document.querySelector('#setup-feedback');
 const installButton = document.querySelector('#install-app');
 const settingsInputs = [...document.querySelectorAll('#settings input')];
@@ -349,6 +351,16 @@ function renderMoveHistory() {
     game.turn === 'cpu' || screen !== 'board-screen';
   hintOutput.hidden = Boolean(dailyDate) || hintOutput.textContent === '' || screen !== 'board-screen';
   document.querySelector('[data-action="new"]').hidden = Boolean(dailyDate);
+  let hasDailyResult = false;
+  if (dailyDate && game?.phase === 'finished') {
+    try {
+      hasDailyResult = Boolean(loadDailyStats(window.localStorage).results[dailyDate] &&
+        loadDailyGame(window.localStorage, dailyDate)?.phase === 'finished');
+    } catch {
+      hasDailyResult = false;
+    }
+  }
+  document.querySelector('[data-action="share-result"]').hidden = !hasDailyResult;
   document.querySelector('#result').setAttribute('aria-describedby', dailyDate ? 'winner result-score' : 'winner');
   document.querySelector('#daily-label').textContent = dailyDate
     ? t(settings.locale, 'dailyProgress', { date: dailyDate }) : '';
@@ -358,6 +370,39 @@ function renderMoveHistory() {
   document.querySelector('#result-rule-label').textContent = game
     ? `${t(settings.locale, 'rule')}: ${ruleDescription(game.rule)}`
     : '';
+}
+
+async function share(payload, section, status) {
+  const fallback = section.querySelector('[data-share-fallback]');
+  fallback.hidden = true;
+  status.textContent = '';
+  if (!payload) {
+    status.textContent = t(settings.locale, 'shareUnavailable');
+    return;
+  }
+  try {
+    if (typeof navigator.share === 'function' &&
+        (typeof navigator.canShare !== 'function' || navigator.canShare(payload))) {
+      await navigator.share(payload);
+      status.textContent = t(settings.locale, 'shareSuccess');
+      return;
+    }
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+  }
+  const text = shareText(payload);
+  try {
+    if (window.isSecureContext && navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      status.textContent = t(settings.locale, 'shareCopied');
+      return;
+    }
+  } catch {
+    // The text remains available for manual selection when clipboard access is denied.
+  }
+  fallback.querySelector('textarea').value = text;
+  fallback.hidden = false;
+  status.textContent = t(settings.locale, 'shareManual');
 }
 
 function setBoardPreset(preset, sizes = rowSizes) {
@@ -633,6 +678,26 @@ confirm.addEventListener('click', async () => {
 document.addEventListener('click', async event => {
   const action = event.target.closest('[data-action]')?.dataset.action;
   if (!action || scoreBusy) return;
+  if (action === 'select-share') {
+    const text = event.target.closest('[data-share-fallback]').querySelector('textarea');
+    text.focus();
+    text.select();
+    return;
+  }
+  if (action === 'share-app' && screen === 'menu') {
+    return share(appSharePayload(settings.locale, publicAppUrl(import.meta.url)),
+      document.querySelector('#menu'), menuFeedback);
+  }
+  if (action === 'share-result' && screen === 'result' && dailyDate && game?.phase === 'finished') {
+    let payload = null;
+    try {
+      payload = dailySharePayload(settings.locale, publicAppUrl(import.meta.url), dailyDate,
+        loadDailyGame(window.localStorage, dailyDate), loadDailyStats(window.localStorage));
+    } catch {
+      payload = null;
+    }
+    return share(payload, document.querySelector('#result'), resultFeedback);
+  }
   if (action === 'undo') {
     if (dailyDate && game?.phase === 'finished') return;
     const count = undoMoveCount();
