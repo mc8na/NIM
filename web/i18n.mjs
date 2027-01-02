@@ -397,6 +397,115 @@ const fr = {
   storageWarning: 'NIM n’a pas pu accéder à certaines données locales ni les mettre à jour.'
 };
 
+Object.assign(en, {
+  puzzles: 'Puzzle Mode', puzzleIntroduction: 'Win each puzzle to unlock the next level.',
+  puzzleGenericTitle: 'Puzzle', puzzleSummary: 'Completed: {completed}/{total} · Next level: {next}',
+  puzzleAllCompleted: 'Completed: {completed}/{total} · All levels complete',
+  puzzleNext: 'Play next level', puzzlePrerequisite: 'Complete level {level} without mistakes to unlock.',
+  puzzleLevel: 'Level {level}: {title}', puzzleLocked: 'Locked', puzzleCompleted: 'Completed', puzzleAvailable: 'Available',
+  puzzlePlay: 'Play', puzzleContinue: 'Continue', puzzleRetry: 'Try again', puzzleLevels: 'Choose a level',
+  puzzleReset: 'Puzzle progress was reset.', resetPuzzles: 'Reset puzzle progress',
+  puzzleResetConfirm: 'Reset all puzzle progress and the saved puzzle?',
+  puzzleReplaceConfirm: 'Replace your saved puzzle? Its current attempt will be lost.',
+  puzzleQuitConfirm: 'Return to the levels? Your puzzle will be saved.',
+  puzzleError: 'Puzzle storage is unavailable or invalid. Your change was not saved.',
+  puzzleChanged: 'The puzzle changed in another tab. The latest state is shown.',
+  puzzleWin: 'Puzzle solved!', puzzleImperfect: 'You won, but missed an optimal move. Try again to complete the puzzle.', puzzleLoss: 'Not this time. Try again!',
+  puzzleQuality: 'Your moves: {moves} · Mistakes: {mistakes}',
+  puzzleMistake: 'That move missed a winning opportunity.',
+  puzzleOptimal: 'That move keeps a forced win available.',
+  puzzleNoForced: 'There is no forced win from this position. Any legal move may be tried.',
+  puzzleAnalysis: 'Nim-sum: {xor}. Rows larger than one: {large}; single-stick rows: {single}.',
+  puzzleHintMove: 'A winning move: remove {count} from row {row}.',
+  puzzleHintMisere: 'Under last-stick-loses, the endgame depends on the parity of the single-stick rows.',
+  puzzleHintNormal: 'Under last-stick-wins, a winning move leaves a zero nim-sum.'
+});
+Object.assign(en, {
+  puzzleBinary: 'Row {row}: {value} (binary {binary}).',
+  puzzleAfter: 'After this move, the opponent has {ones} single-stick rows and {large} larger rows; nim-sum {xor}. {position}',
+  puzzleOpponentLosing: 'The opponent has no forced win.',
+  puzzleOpponentWinning: 'The opponent has a forced win.',
+  puzzleParityOdd: 'An odd number of single-stick rows leaves the next player losing under last-stick-loses.',
+  puzzleParityEven: 'An even number of single-stick rows leaves the next player winning under last-stick-loses.',
+  puzzleTransition: 'With one larger row, the correct reduction depends on the parity of the single-stick rows.',
+  puzzleXor: 'With multiple larger rows, zero nim-sum is losing for the next player.',
+  puzzleTerminalWin: 'This takes the last stick and wins under the current rule.',
+  puzzleTerminalLoss: 'This takes the last stick and loses under the current rule.',
+  puzzleRejected: 'A non-winning alternative is to remove {count} from row {row}:'
+});
+Object.assign(es, {
+  puzzles: 'Modo puzle', puzzleIntroduction: 'Gana cada puzle para desbloquear el siguiente nivel.',
+  puzzleGenericTitle: 'Puzle', puzzleSummary: 'Completados: {completed}/{total} · Siguiente nivel: {next}',
+  puzzleAllCompleted: 'Completados: {completed}/{total} · Todos los niveles completados',
+  puzzleNext: 'Jugar el siguiente nivel', puzzlePrerequisite: 'Completa el nivel {level} sin errores para desbloquearlo.',
+  puzzleLevel: 'Nivel {level}: {title}', puzzleLocked: 'Bloqueado', puzzleCompleted: 'Completado', puzzleAvailable: 'Disponible',
+  puzzlePlay: 'Jugar', puzzleContinue: 'Continuar', puzzleRetry: 'Intentar de nuevo', puzzleLevels: 'Elegir nivel',
+  puzzleReset: 'Se reinició el progreso de los puzles.', resetPuzzles: 'Reiniciar progreso de puzles',
+  puzzleResetConfirm: '¿Reiniciar todo el progreso y el puzle guardado?',
+  puzzleReplaceConfirm: '¿Reemplazar el puzle guardado? Se perderá el intento actual.',
+  puzzleQuitConfirm: '¿Volver a los niveles? Se guardará el puzle.',
+  puzzleError: 'El almacenamiento de puzles no está disponible o no es válido. No se guardó el cambio.',
+  puzzleChanged: 'El puzle cambió en otra pestaña. Se muestra el estado más reciente.',
+  puzzleWin: '¡Puzle resuelto!', puzzleImperfect: 'Ganaste, pero no todos los movimientos fueron óptimos. Inténtalo de nuevo para completar el puzle.', puzzleLoss: 'Esta vez no. ¡Inténtalo de nuevo!',
+  puzzleQuality: 'Tus movimientos: {moves} · Errores: {mistakes}',
+  puzzleMistake: 'Ese movimiento perdió una oportunidad de ganar.',
+  puzzleOptimal: 'Ese movimiento conserva una victoria forzada.',
+  puzzleNoForced: 'No hay victoria forzada desde esta posición. Puedes intentar cualquier movimiento válido.',
+  puzzleAnalysis: 'Suma nim: {xor}. Filas de más de uno: {large}; filas de un palillo: {single}.',
+  puzzleHintMove: 'Movimiento ganador: retira {count} de la fila {row}.',
+  puzzleHintMisere: 'Cuando pierde quien toma el último, el final depende de la paridad de las filas de un palillo.',
+  puzzleHintNormal: 'Cuando gana quien toma el último, un movimiento ganador deja una suma nim de cero.'
+});
+Object.assign(es, {
+  puzzleBinary: 'Fila {row}: {value} (binario {binary}).',
+  puzzleAfter: 'Después, el rival tiene {ones} filas de un palillo y {large} filas mayores; suma nim {xor}. {position}',
+  puzzleOpponentLosing: 'El rival no tiene victoria forzada.',
+  puzzleOpponentWinning: 'El rival tiene una victoria forzada.',
+  puzzleParityOdd: 'Un número impar de filas de un palillo hace perder al siguiente jugador cuando pierde quien toma el último.',
+  puzzleParityEven: 'Un número par de filas de un palillo hace ganar al siguiente jugador cuando pierde quien toma el último.',
+  puzzleTransition: 'Con una fila mayor, la reducción correcta depende de la paridad de las filas de un palillo.',
+  puzzleXor: 'Con varias filas mayores, una suma nim de cero hace perder al siguiente jugador.',
+  puzzleTerminalWin: 'Esto toma el último palillo y gana según la regla actual.',
+  puzzleTerminalLoss: 'Esto toma el último palillo y pierde según la regla actual.',
+  puzzleRejected: 'Una alternativa no ganadora es retirar {count} de la fila {row}:'
+});
+Object.assign(fr, {
+  puzzles: 'Mode défi', puzzleIntroduction: 'Gagnez chaque défi pour débloquer le niveau suivant.',
+  puzzleGenericTitle: 'Défi', puzzleSummary: 'Terminés : {completed}/{total} · Niveau suivant : {next}',
+  puzzleAllCompleted: 'Terminés : {completed}/{total} · Tous les niveaux terminés',
+  puzzleNext: 'Jouer le niveau suivant', puzzlePrerequisite: 'Terminez le niveau {level} sans erreur pour débloquer.',
+  puzzleLevel: 'Niveau {level} : {title}', puzzleLocked: 'Verrouillé', puzzleCompleted: 'Terminé', puzzleAvailable: 'Disponible',
+  puzzlePlay: 'Jouer', puzzleContinue: 'Continuer', puzzleRetry: 'Réessayer', puzzleLevels: 'Choisir un niveau',
+  puzzleReset: 'La progression des défis a été réinitialisée.', resetPuzzles: 'Réinitialiser les défis',
+  puzzleResetConfirm: 'Réinitialiser toute la progression et le défi enregistré ?',
+  puzzleReplaceConfirm: 'Remplacer le défi enregistré ? La tentative en cours sera perdue.',
+  puzzleQuitConfirm: 'Revenir aux niveaux ? Votre défi sera enregistré.',
+  puzzleError: 'Le stockage des défis est indisponible ou invalide. Votre modification n’a pas été enregistrée.',
+  puzzleChanged: 'Le défi a changé dans un autre onglet. Le dernier état est affiché.',
+  puzzleWin: 'Défi réussi !', puzzleImperfect: 'Vous avez gagné, mais tous les coups n’étaient pas optimaux. Réessayez pour terminer le défi.', puzzleLoss: 'Pas cette fois. Réessayez !',
+  puzzleQuality: 'Vos coups : {moves} · Erreurs : {mistakes}',
+  puzzleMistake: 'Ce coup a manqué une occasion de gagner.',
+  puzzleOptimal: 'Ce coup préserve une victoire forcée.',
+  puzzleNoForced: 'Aucune victoire forcée depuis cette position. Essayez un coup valide.',
+  puzzleAnalysis: 'Somme de Nim : {xor}. Rangées de plus d’un : {large} ; rangées d’un bâtonnet : {single}.',
+  puzzleHintMove: 'Coup gagnant : retirez {count} de la rangée {row}.',
+  puzzleHintMisere: 'Quand le dernier bâtonnet fait perdre, la fin dépend de la parité des rangées à un bâtonnet.',
+  puzzleHintNormal: 'Quand le dernier bâtonnet fait gagner, un coup gagnant laisse une somme de Nim nulle.'
+});
+Object.assign(fr, {
+  puzzleBinary: 'Rangée {row} : {value} (binaire {binary}).',
+  puzzleAfter: 'Après ce coup, l’adversaire a {ones} rangées d’un bâtonnet et {large} rangées plus grandes ; somme de Nim {xor}. {position}',
+  puzzleOpponentLosing: 'L’adversaire n’a pas de victoire forcée.',
+  puzzleOpponentWinning: 'L’adversaire a une victoire forcée.',
+  puzzleParityOdd: 'Un nombre impair de rangées d’un bâtonnet fait perdre le joueur suivant lorsque le dernier bâtonnet fait perdre.',
+  puzzleParityEven: 'Un nombre pair de rangées d’un bâtonnet fait gagner le joueur suivant lorsque le dernier bâtonnet fait perdre.',
+  puzzleTransition: 'Avec une seule grande rangée, la réduction dépend de la parité des rangées d’un bâtonnet.',
+  puzzleXor: 'Avec plusieurs grandes rangées, une somme de Nim nulle fait perdre le joueur suivant.',
+  puzzleTerminalWin: 'Ce coup prend le dernier bâtonnet et gagne selon la règle actuelle.',
+  puzzleTerminalLoss: 'Ce coup prend le dernier bâtonnet et perd selon la règle actuelle.',
+  puzzleRejected: 'Une autre possibilité non gagnante est de retirer {count} de la rangée {row} :'
+});
+
 export const TRANSLATIONS = Object.freeze({ en, es, fr });
 const translations = TRANSLATIONS;
 

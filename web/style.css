@@ -57,6 +57,18 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.puzzle-levels {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px;
+  width: 100%;
+  max-height: 55vh;
+  overflow: auto;
+  text-align: left;
+}
+.puzzle-card { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.puzzle-card p { margin: 0; color: var(--muted); }
+.puzzle-card button { margin-top: auto; }
 
 body {
   margin: 0;

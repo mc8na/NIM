@@ -28,50 +28,46 @@ function validateRule(rule) {
   if (!['last-loses', 'last-wins'].includes(rule)) throw new Error('Invalid game rule');
 }
 
-function winningMoves(rows, rule) {
+// Analyze playable positions using the same validation as the CPU. Finished
+// (all-zero) boards have no player to move and are rejected.
+export function analyzePosition(rows, rule = 'last-loses') {
+  validateBoard(rows);
+  validateRule(rule);
   const moves = [];
+  const xor = rows.reduce((total, n) => total ^ n, 0);
+  const largeRows = rows.filter(n => n > 1).length;
+  const singleRows = rows.filter(n => n === 1).length;
   if (rule === 'last-wins') {
-    const xor = rows.reduce((total, n) => total ^ n, 0);
     rows.forEach((n, row) => {
       const remaining = n ^ xor;
       if (remaining < n) moves.push({ row, count: n - remaining });
     });
-    return moves;
-  }
-
-  const largeRows = rows.filter(n => n > 1).length;
-  const singleRows = rows.filter(n => n === 1);
-  // With at most one large row, leave an odd number of single sticks.
-  if (largeRows === 0) {
-    if (singleRows.length % 2 === 0) {
+  } else if (largeRows === 0) {
+    // With at most one large row, leave an odd number of single sticks.
+    if (singleRows % 2 === 0) {
       rows.forEach((n, row) => { if (n === 1) moves.push({ row, count: 1 }); });
     }
-  } else if (rows.filter(n => n > 1).length === 1) {
+  } else if (largeRows === 1) {
     const row = rows.findIndex(n => n > 1);
-    const remaining = singleRows.length % 2 === 0 ? 1 : 0;
+    const remaining = singleRows % 2 === 0 ? 1 : 0;
     moves.push({ row, count: rows[row] - remaining });
   } else {
-    const xor = rows.reduce((total, n) => total ^ n, 0);
     rows.forEach((n, row) => {
       const remaining = n ^ xor;
       if (remaining < n) moves.push({ row, count: n - remaining });
     });
   }
-  return moves;
+  return { winning: moves.length > 0, moves, xor, largeRows, singleRows };
 }
 
 export function hardMove(rows, random = Math.random, rule = 'last-loses') {
-  validateBoard(rows);
-  validateRule(rule);
-  const moves = winningMoves(rows, rule);
+  const { moves } = analyzePosition(rows, rule);
   if (moves.length === 0) return randomMove(rows, random);
   return moves[randomInt(0, moves.length - 1, random)];
 }
 
 export function mediumMove(rows, random = Math.random, rule = 'last-loses') {
-  validateBoard(rows);
-  validateRule(rule);
-  const moves = winningMoves(rows, rule);
+  const { moves } = analyzePosition(rows, rule);
   if (moves.length > 0 && random() < MEDIUM_WIN_CHANCE) {
     return moves[randomInt(0, moves.length - 1, random)];
   }
@@ -79,9 +75,7 @@ export function mediumMove(rows, random = Math.random, rule = 'last-loses') {
 }
 
 export function getHint(rows, random = Math.random, rule = 'last-loses') {
-  validateBoard(rows);
-  validateRule(rule);
-  const moves = winningMoves(rows, rule);
+  const { moves, largeRows } = analyzePosition(rows, rule);
   if (moves.length === 0) {
     return {
       ...randomMove(rows, random),
@@ -95,10 +89,10 @@ export function getHint(rows, random = Math.random, rule = 'last-loses') {
   if (rule === 'last-wins') {
     explanation =
       'This move makes the nim-sum zero, leaving the opponent without a forced winning move.';
-  } else if (rows.filter(n => n > 1).length === 0) {
+  } else if (largeRows === 0) {
     explanation =
       'Taking one stick leaves an odd number of one-stick rows, which is a winning pattern when the last stick loses.';
-  } else if (rows.filter(n => n > 1).length === 1) {
+  } else if (largeRows === 1) {
     explanation =
       'Reducing this row leaves an odd number of one-stick rows, putting the opponent in a losing endgame.';
   } else {

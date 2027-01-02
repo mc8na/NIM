@@ -2,7 +2,12 @@ import {
   BOARD_PRESETS, ROW_SIZES, MAX_ROWS, MAX_STICKS, boardPresetForRows,
   newGame, selectStick, clearSelection, confirmSelection, applyMove, undoMoves
 } from './game.mjs';
-import { randomMove, mediumMove, hardMove, getHint } from './cpu.mjs';
+import { randomMove, mediumMove, hardMove, getHint, analyzePosition } from './cpu.mjs';
+import { PUZZLES, puzzleByLevel } from './puzzles.mjs';
+import {
+  loadPuzzleProgress, emptyPuzzleProgress, recordPuzzleResult, loadPuzzleGame,
+  savePuzzleGame, clearPuzzleGame, resetPuzzleProgress, isPuzzleCompleted, puzzleMoveQuality
+} from './puzzle-storage.mjs';
 import { loadGame, saveGame, clearGame } from './storage.mjs';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings } from './settings.mjs';
 import {
@@ -19,7 +24,10 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   navigator.serviceWorker.register('./sw.js').catch(error => console.error('Offline support unavailable:', error));
 }
 
-const screens = ['menu', 'instructions', 'settings', 'board-settings', 'board-screen', 'result'];
+const screens = ['menu', 'instructions', 'settings', 'board-settings', 'board-screen', 'result', 'puzzle-browser'];
+const PUZZLE_ACTIVE_KEY = 'nim-puzzle-active-v1';
+const PUZZLE_GAME_KEY = 'nim-puzzle-game-v1';
+const PUZZLE_PROGRESS_KEY = 'nim-puzzle-progress-v1';
 const board = document.querySelector('#board');
 const boardForm = document.querySelector('#board-form');
 const presetInputs = [...document.querySelectorAll('input[name="board-preset"]')];
@@ -91,6 +99,90 @@ let todayGame = null;
 let dailyTransient = false;
 let dailyMenuDate = null;
 let dailySnapshot = null;
+let puzzle = null;
+let puzzleProgress = emptyPuzzleProgress();
+let puzzleSaved = null;
+let puzzleSnapshot = JSON.stringify(null);
+let puzzleProgressSnapshot = JSON.stringify(puzzleProgress);
+let puzzleFeedback = '';
+let puzzleRefreshPending = false;
+
+function refreshPuzzles() {
+  puzzleProgress = loadPuzzleProgress(window.localStorage);
+  puzzleSaved = loadPuzzleGame(window.localStorage);
+  puzzleSnapshot = JSON.stringify(puzzleSaved);
+  puzzleProgressSnapshot = JSON.stringify(puzzleProgress);
+}
+
+function adoptPuzzle(saved) {
+  cancelCpu();
+  puzzleSaved = saved;
+  puzzleSnapshot = JSON.stringify(saved);
+  hintOutput.textContent = '';
+  puzzleFeedback = '';
+  if (!saved) {
+    puzzle = null;
+    game = null;
+    screen = 'puzzle-browser';
+  } else {
+    ({ puzzle, game } = saved);
+    buildBoard(game.initialRows);
+    screen = game.phase === 'finished' ? 'result' : 'board-screen';
+  }
+}
+
+function renderPuzzles() {
+  const container = document.querySelector('#puzzle-levels');
+  container.replaceChildren();
+  for (const entry of PUZZLES) {
+    const card = document.createElement('article');
+    card.className = 'puzzle-card';
+    const heading = document.createElement('h3');
+    heading.textContent = t(settings.locale, 'puzzleLevel', {
+      level: entry.level, title: localizedPuzzleField(entry, 'title')
+    });
+    const description = document.createElement('p');
+    description.textContent = `${localizedPuzzleField(entry, 'category')} · ${ruleDescription(entry.rule)} · ${localizedPuzzleField(entry, 'objective')}`;
+    const status = document.createElement('p');
+    status.textContent = entry.level > puzzleProgress.unlockedLevel
+      ? `${t(settings.locale, 'puzzleLocked')}. ${t(settings.locale, 'puzzlePrerequisite', { level: entry.level - 1 })}`
+      : t(settings.locale, puzzleProgress.completedLevelIds.includes(entry.id) ? 'puzzleCompleted' : 'puzzleAvailable');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.action = 'puzzle-start';
+    button.dataset.level = entry.level;
+    button.disabled = entry.level > puzzleProgress.unlockedLevel;
+    button.textContent = t(settings.locale, puzzleSaved?.puzzle.id === entry.id &&
+      puzzleSaved.game.phase === 'playing' ? 'puzzleContinue' : 'puzzlePlay');
+    button.setAttribute('aria-label', `${heading.textContent}: ${button.textContent}${status.textContent ? `, ${status.textContent}` : ''}`);
+    card.append(heading, description, status, button);
+    container.append(card);
+  }
+}
+
+function localizedPuzzleField(entry, field) {
+    const value = entry.translations?.[settings.locale]?.[field] ?? entry[field];
+    if (value && typeof value === 'object') return value[settings.locale] ?? value.en;
+    return value;
+}
+
+function explainPuzzleMove(rows, move, rule) {
+    const after = [...rows];
+    after[move.row] -= move.count;
+    if (!after.some(Boolean)) return t(settings.locale,
+      rule === 'last-wins' ? 'puzzleTerminalWin' : 'puzzleTerminalLoss');
+    const analysis = analyzePosition(after, rule);
+    const parts = [t(settings.locale, 'puzzleAfter', {
+      ones: analysis.singleRows, large: analysis.largeRows, xor: analysis.xor,
+      position: t(settings.locale, analysis.winning ? 'puzzleOpponentWinning' : 'puzzleOpponentLosing')
+    })];
+    if (rule === 'last-loses') {
+      parts.push(t(settings.locale, analysis.largeRows === 0
+        ? analysis.singleRows % 2 ? 'puzzleParityOdd' : 'puzzleParityEven'
+        : analysis.largeRows === 1 ? 'puzzleTransition' : 'puzzleXor'));
+    } else parts.push(t(settings.locale, 'puzzleHintNormal'));
+    return parts.join(' ');
+}
 
 function showWarning(message, error) {
   console.error(message, error);
@@ -100,7 +192,25 @@ function showWarning(message, error) {
 
 async function save() {
   try {
-    if (dailyDate) {
+    if (puzzle) {
+      const pending = game;
+      const expectedSnapshot = puzzleSnapshot;
+      const outcome = await withScoreLock(() => {
+        const current = loadPuzzleGame(window.localStorage);
+        const active = window.localStorage.getItem(PUZZLE_ACTIVE_KEY);
+        if (JSON.stringify(current) !== expectedSnapshot || active !== pending.id) return { current, active, stale: true };
+        return { current: savePuzzleGame(window.localStorage, puzzle, pending), stale: false };
+      });
+      if (outcome.stale) {
+        adoptPuzzle(outcome.active === outcome.current?.game.id ? outcome.current : null);
+        document.querySelector('#puzzle-browser-feedback').textContent = t(settings.locale, 'puzzleChanged');
+        render();
+        if (game) scheduleCpu();
+        return false;
+      }
+      puzzleSaved = outcome.current;
+      puzzleSnapshot = JSON.stringify(outcome.current);
+    } else if (dailyDate) {
       const pending = game;
       const saved = await withScoreLock(() => {
         const current = loadDailyGame(window.localStorage, dailyDate);
@@ -121,7 +231,12 @@ async function save() {
       }
     } else saveGame(window.localStorage, game);
   } catch (error) {
-    showWarning(t(settings.locale, dailyDate ? 'dailyStorageError' : 'gameSavedError'), error);
+    showWarning(t(settings.locale, puzzle ? 'puzzleError' : dailyDate ? 'dailyStorageError' : 'gameSavedError'), error);
+    if (puzzle) {
+      try { adoptPuzzle(loadPuzzleGame(window.localStorage)); } catch { cancelCpu(); }
+      render();
+      return false;
+    }
   }
   if (dailyDate === localDate()) todayGame = game;
   return true;
@@ -265,6 +380,10 @@ async function withScoreLock(operation) {
     }
   } finally {
     scoreBusy = false;
+    if (puzzleRefreshPending) {
+      puzzleRefreshPending = false;
+      window.setTimeout(() => window.dispatchEvent(new StorageEvent('storage', { key: PUZZLE_GAME_KEY })), 0);
+    }
   }
 }
 
@@ -273,7 +392,17 @@ async function recordFinishedResult() {
   if (creditedGameId === game.id) return true;
   try {
     const finished = game;
-    if (dailyDate) {
+    if (puzzle) {
+      const expectedSnapshot = puzzleSnapshot;
+      puzzleProgress = await withScoreLock(() => {
+        const saved = loadPuzzleGame(window.localStorage);
+        if (JSON.stringify(saved) !== expectedSnapshot || saved?.game.id !== finished.id ||
+            window.localStorage.getItem(PUZZLE_ACTIVE_KEY) !== finished.id ||
+            saved.game.phase !== 'finished') throw new Error('The finished puzzle changed.');
+        return recordPuzzleResult(window.localStorage, saved.game, saved.puzzle);
+      });
+      puzzleProgressSnapshot = JSON.stringify(puzzleProgress);
+    } else if (dailyDate) {
       dailyStats = await withScoreLock(() => {
         const saved = loadDailyGame(window.localStorage, dailyDate);
         if (!saved || saved.phase !== 'finished') throw new Error('The finished daily game was not saved.');
@@ -288,7 +417,7 @@ async function recordFinishedResult() {
     creditedGameId = finished.id;
     return true;
   } catch (error) {
-    showWarning(t(settings.locale, dailyDate ? 'dailyStorageError' : 'scoreAddError'), error);
+    showWarning(t(settings.locale, puzzle ? 'puzzleError' : dailyDate ? 'dailyStorageError' : 'scoreAddError'), error);
     return false;
   }
 }
@@ -342,15 +471,41 @@ function renderMoveHistory() {
       moveHistory.append(item);
     }
   }
-  undoButton.hidden = Boolean(dailyDate && game?.phase === 'finished');
-  undoButton.disabled = undoMoveCount() === 0 || Boolean(dailyDate && game?.phase === 'finished');
+  undoButton.hidden = Boolean((dailyDate || puzzle) && game?.phase === 'finished');
+  undoButton.disabled = undoMoveCount() === 0 || Boolean((dailyDate || puzzle) && game?.phase === 'finished');
   ruleInputs.forEach(input => { input.checked = input.value === rule; });
   hintButton.hidden = Boolean(dailyDate) || screen !== 'board-screen';
   document.querySelector('[data-action="quit"]').hidden = screen !== 'board-screen';
   hintButton.disabled = Boolean(dailyDate) || !game || game.phase !== 'playing' ||
     game.turn === 'cpu' || screen !== 'board-screen';
   hintOutput.hidden = Boolean(dailyDate) || hintOutput.textContent === '' || screen !== 'board-screen';
-  document.querySelector('[data-action="new"]').hidden = Boolean(dailyDate);
+  document.querySelector('[data-action="new"]').hidden = Boolean(dailyDate || puzzle);
+  document.querySelector('[data-action="puzzle-retry"]').hidden = !puzzle;
+  document.querySelector('[data-action="puzzle-levels"]').hidden = !puzzle;
+  document.querySelector('[data-action="puzzle-next"]').hidden = !puzzle ||
+    game?.phase !== 'finished' || !isPuzzleCompleted(puzzle, game) ||
+    puzzle.level >= PUZZLES.length || puzzleProgress.unlockedLevel <= puzzle.level;
+  document.querySelector('#result-statistics').hidden = Boolean(puzzle);
+  const puzzleResult = document.querySelector('#puzzle-result');
+  puzzleResult.hidden = !puzzle || game?.phase !== 'finished';
+  puzzleResult.textContent = puzzle && game?.phase === 'finished'
+    ? t(settings.locale, 'puzzleQuality', puzzleMoveQuality(game)) +
+      (puzzleProgress.completedLevelCount === PUZZLES.length
+        ? ` ${t(settings.locale, 'puzzleAllCompleted', { completed: PUZZLES.length, total: PUZZLES.length })}` : '') : '';
+  document.querySelector('#puzzle-label').textContent = puzzle
+    ? t(settings.locale, 'puzzleLevel', { level: puzzle.level, title: localizedPuzzleField(puzzle, 'title') }) : '';
+  const objective = document.querySelector('#puzzle-objective');
+  objective.hidden = !puzzle;
+  objective.textContent = puzzle ? localizedPuzzleField(puzzle, 'objective') : '';
+  const resultLabel = document.querySelector('#puzzle-result-label');
+  const resultObjective = document.querySelector('#puzzle-result-objective');
+  resultLabel.hidden = resultObjective.hidden = !puzzle;
+  resultLabel.textContent = document.querySelector('#puzzle-label').textContent;
+  resultObjective.textContent = puzzle
+    ? `${localizedPuzzleField(puzzle, 'category')} · ${objective.textContent} ${localizedPuzzleField(puzzle, 'hintIntro')}` : '';
+  const moveFeedback = document.querySelector('#puzzle-move-feedback');
+  moveFeedback.hidden = !puzzle || !puzzleFeedback;
+  moveFeedback.textContent = puzzleFeedback ? t(settings.locale, puzzleFeedback) : '';
   let hasDailyResult = false;
   if (dailyDate && game?.phase === 'finished') {
     try {
@@ -460,6 +615,12 @@ function render() {
   if (dailyMenuDate !== localDate()) refreshDaily();
   for (const id of screens) document.getElementById(id).hidden = id !== screen;
   renderScores();
+  const completed = puzzleProgress.completedLevelCount;
+  document.querySelector('#puzzle-menu-summary').textContent = t(settings.locale,
+    completed === PUZZLES.length ? 'puzzleAllCompleted' : 'puzzleSummary',
+    { completed, total: PUZZLES.length, next: puzzleProgress.unlockedLevel });
+  document.querySelector('#puzzle-browser-summary').textContent = document.querySelector('#puzzle-menu-summary').textContent;
+  if (screen === 'puzzle-browser') renderPuzzles();
   onePlayerSettings.hidden = setupMode !== 'one';
   boardForm.querySelector('input[name="first-player"]').required = setupMode === 'one';
   renderMoveHistory();
@@ -473,8 +634,10 @@ function render() {
     ? t(settings.locale, game.turn === 'player1' ? 'yourTurn' : 'cpuTurn')
     : playerName(game.turn);
   document.querySelector('#game-board-label').textContent =
-    `${t(settings.locale, 'board')}: ${boardDescription(dailyDate ? boardPresetForRows(game.initialRows) : boardPreset, game.initialRows)}`;
-  document.querySelector('#winner').textContent = game.winner ? winnerMessage() : '';
+    `${t(settings.locale, 'board')}: ${boardDescription(dailyDate || puzzle ? boardPresetForRows(game.initialRows) : boardPreset, game.initialRows)}`;
+  document.querySelector('#winner').textContent = game.winner
+    ? puzzle ? t(settings.locale, isPuzzleCompleted(puzzle, game) ? 'puzzleWin'
+      : game.winner === 'player1' ? 'puzzleImperfect' : 'puzzleLoss') : winnerMessage() : '';
   for (const [row, element] of [...board.querySelectorAll('.row')].entries()) {
     element.style.setProperty('--remaining', game.rows[row]);
     element.setAttribute('aria-label', t(settings.locale, 'row', { row: row + 1 }));
@@ -665,6 +828,13 @@ confirm.addEventListener('click', async () => {
   const hadFocus = document.activeElement === confirm;
   const next = confirmSelection(game);
   if (next === game) return;
+  if (puzzle) {
+    const analysis = analyzePosition(game.rows, game.rule);
+    puzzleFeedback = analysis.winning
+      ? analysis.moves.some(move => move.row === game.selectedRow && move.count === game.selectedCount)
+        ? 'puzzleOptimal' : 'puzzleMistake'
+      : 'puzzleNoForced';
+  }
   hintOutput.textContent = '';
   game = next;
   if (!await save()) return;
@@ -699,7 +869,7 @@ document.addEventListener('click', async event => {
     return share(payload, document.querySelector('#result'), resultFeedback);
   }
   if (action === 'undo') {
-    if (dailyDate && game?.phase === 'finished') return;
+    if ((dailyDate || puzzle) && game?.phase === 'finished') return;
     const count = undoMoveCount();
     if (count === 0) return;
     const finished = game.phase === 'finished';
@@ -707,6 +877,7 @@ document.addEventListener('click', async event => {
     if (!await undoFinishedResult(undone)) return;
     cancelCpu();
     hintOutput.textContent = '';
+    puzzleFeedback = '';
     game = undone;
     if (!finished && !await save()) return;
     screen = 'board-screen';
@@ -717,6 +888,37 @@ document.addEventListener('click', async event => {
   if (action === 'hint') {
     if (dailyDate || !game || game.phase !== 'playing' ||
         game.turn === 'cpu' || screen !== 'board-screen') return;
+    if (puzzle) {
+      const analysis = analyzePosition(game.rows, game.rule);
+      const explanation = t(settings.locale, 'puzzleAnalysis', {
+        xor: analysis.xor, large: analysis.largeRows, single: analysis.singleRows
+      });
+      const move = analysis.moves[0];
+      let rejected = null;
+      for (let row = 0; row < game.rows.length && !rejected; row++) {
+        for (let count = 1; count <= game.rows[row]; count++) {
+          if (!analysis.moves.some(option => option.row === row && option.count === count)) {
+            rejected = { row, count };
+            break;
+          }
+        }
+      }
+      hintOutput.textContent = [
+        localizedPuzzleField(puzzle, 'hintIntro'),
+        analysis.winning
+          ? t(settings.locale, 'puzzleHintMove', { count: move.count, row: move.row + 1 })
+          : t(settings.locale, 'puzzleNoForced'),
+        explanation,
+        ...game.rows.map((value, row) => t(settings.locale, 'puzzleBinary',
+          { row: row + 1, value, binary: value.toString(2) })),
+        move ? explainPuzzleMove(game.rows, move, game.rule) : '',
+        rejected && move ? t(settings.locale, 'puzzleRejected', { count: rejected.count, row: rejected.row + 1 }) : '',
+        rejected && move ? explainPuzzleMove(game.rows, rejected, game.rule) : '',
+        game.history.length === 0 ? localizedPuzzleField(puzzle, 'hintDetail') : ''
+      ].filter(Boolean).join(' ');
+      render();
+      return;
+    }
     const hint = getHint(game.rows, Math.random, game.rule);
     let explanation;
     if (!hint.winning) explanation = t(settings.locale, 'hintNoForced');
@@ -746,6 +948,119 @@ document.addEventListener('click', async event => {
       menuFeedback.textContent = t(settings.locale, 'alreadyInstalled');
     } else {
       menuFeedback.textContent = t(settings.locale, 'installInstructions');
+    }
+    return;
+  }
+  if (action === 'puzzles') {
+    try {
+      refreshPuzzles();
+      document.querySelector('#puzzle-browser-feedback').textContent = '';
+      screen = 'puzzle-browser';
+      render();
+    } catch (error) {
+      showWarning(t(settings.locale, 'puzzleError'), error);
+    }
+    return;
+  }
+  if (action === 'puzzle-menu') {
+    screen = 'menu';
+    render();
+    return;
+  }
+  if (action === 'reset-puzzles' && screen === 'puzzle-browser') {
+    if (!window.confirm(t(settings.locale, 'puzzleResetConfirm'))) return;
+    const expectedGame = puzzleSnapshot;
+    const expectedProgress = puzzleProgressSnapshot;
+    try {
+      const reset = await withScoreLock(() => {
+        const progress = loadPuzzleProgress(window.localStorage);
+        const saved = loadPuzzleGame(window.localStorage);
+        if (JSON.stringify(progress) !== expectedProgress ||
+            JSON.stringify(saved) !== expectedGame) return false;
+        resetPuzzleProgress(window.localStorage);
+        window.localStorage.removeItem(PUZZLE_ACTIVE_KEY);
+        return true;
+      });
+      refreshPuzzles();
+      document.querySelector('#puzzle-browser-feedback').textContent = t(settings.locale,
+        reset ? 'puzzleReset' : 'puzzleChanged');
+      render();
+    } catch (error) {
+      showWarning(t(settings.locale, 'puzzleError'), error);
+    }
+    return;
+  }
+  if ((action === 'puzzle-start' && screen === 'puzzle-browser') ||
+      (['puzzle-retry', 'puzzle-next'].includes(action) && puzzle && screen === 'result')) {
+    const level = action === 'puzzle-retry' ? puzzle.level
+      : action === 'puzzle-next' ? puzzle.level + 1 : Number(event.target.closest('[data-level]').dataset.level);
+    const entry = puzzleByLevel(level);
+    if (!entry || level > puzzleProgress.unlockedLevel) return;
+    const continuing = action === 'puzzle-start' && puzzleSaved?.puzzle.id === entry.id &&
+      puzzleSaved.game.phase === 'playing';
+    if (!continuing && puzzleSaved?.game.phase === 'playing' &&
+        !window.confirm(t(settings.locale, 'puzzleReplaceConfirm'))) return;
+    const expectedGame = puzzleSnapshot;
+    const expectedProgress = puzzleProgressSnapshot;
+    try {
+      const selected = await withScoreLock(() => {
+        const progress = loadPuzzleProgress(window.localStorage);
+        const current = loadPuzzleGame(window.localStorage);
+        if (JSON.stringify(current) !== expectedGame ||
+            JSON.stringify(progress) !== expectedProgress || level > progress.unlockedLevel) return null;
+        const next = continuing ? current : savePuzzleGame(window.localStorage, entry,
+          newGame('one', entry.difficulty, entry.initialTurn, entry.rows, true, entry.rule));
+        window.localStorage.setItem(PUZZLE_ACTIVE_KEY, next.game.id);
+        return next;
+      });
+      if (!selected) {
+        refreshPuzzles();
+        document.querySelector('#puzzle-browser-feedback').textContent = t(settings.locale, 'puzzleChanged');
+        screen = 'puzzle-browser';
+        puzzle = null;
+        game = null;
+      } else {
+        dailyDate = null;
+        creditedGameId = null;
+        adoptPuzzle(selected);
+      }
+      render();
+      if (game) scheduleCpu();
+    } catch (error) {
+      showWarning(t(settings.locale, 'puzzleError'), error);
+    }
+    return;
+  }
+  if ((action === 'puzzle-levels' || action === 'quit' || action === 'menu') && puzzle) {
+    if (action === 'quit' && !window.confirm(t(settings.locale, 'puzzleQuitConfirm'))) return;
+    if (game.phase === 'finished' && !await recordFinishedResult()) return;
+    const expectedGame = puzzleSnapshot;
+    const expectedId = game.id;
+    try {
+      const left = await withScoreLock(() => {
+        const current = loadPuzzleGame(window.localStorage);
+        if (JSON.stringify(current) !== expectedGame ||
+            window.localStorage.getItem(PUZZLE_ACTIVE_KEY) !== expectedId) return false;
+        window.localStorage.removeItem(PUZZLE_ACTIVE_KEY);
+        return true;
+      });
+      refreshPuzzles();
+      if (!left) {
+        const active = window.localStorage.getItem(PUZZLE_ACTIVE_KEY);
+        adoptPuzzle(active === puzzleSaved?.game.id ? puzzleSaved : null);
+        document.querySelector('#puzzle-browser-feedback').textContent = t(settings.locale, 'puzzleChanged');
+      } else {
+        cancelCpu();
+        puzzle = null;
+        game = null;
+        hintOutput.textContent = '';
+        puzzleFeedback = '';
+        screen = action === 'menu' ? 'menu' : 'puzzle-browser';
+      }
+      render();
+      if (game) scheduleCpu();
+    } catch (error) {
+      showWarning(t(settings.locale, 'puzzleError'), error);
     }
     return;
   }
@@ -900,6 +1215,31 @@ window.addEventListener('appinstalled', () => {
 });
 
 window.addEventListener('storage', async event => {
+  if ([PUZZLE_PROGRESS_KEY, PUZZLE_GAME_KEY, PUZZLE_ACTIVE_KEY].includes(event.key)) {
+    if (scoreBusy) {
+      puzzleRefreshPending = true;
+      return;
+    }
+    try {
+      const previous = puzzleSnapshot;
+      refreshPuzzles();
+      if (puzzle && !scoreBusy) {
+        const active = window.localStorage.getItem(PUZZLE_ACTIVE_KEY);
+        if (active !== puzzleSaved?.game.id) {
+          adoptPuzzle(null);
+          document.querySelector('#puzzle-browser-feedback').textContent = t(settings.locale, 'puzzleChanged');
+        } else if (puzzleSnapshot !== previous) {
+          adoptPuzzle(puzzleSaved);
+          await recordFinishedResult();
+          scheduleCpu();
+        }
+      }
+      render();
+    } catch (error) {
+      showWarning(t(settings.locale, 'puzzleError'), error);
+    }
+    return;
+  }
   if (event.key === DAILY_STATS_KEY || event.key?.startsWith('nim-daily-game-v1:')) {
     refreshDaily();
     if (dailyDate && event.key === `nim-daily-game-v1:${dailyDate}`) {
@@ -931,15 +1271,23 @@ window.addEventListener('storage', async event => {
 });
 
 try {
+  refreshPuzzles();
+} catch (error) {
+  showWarning(t(settings.locale, 'puzzleError'), error);
+}
+try {
+  const puzzleActive = window.localStorage.getItem(PUZZLE_ACTIVE_KEY);
   const active = window.localStorage.getItem(DAILY_ACTIVE_KEY);
-  if (active) {
+  if (puzzleActive && puzzleSaved?.game.id === puzzleActive) {
+    ({ puzzle, game } = puzzleSaved);
+  } else if (active) {
     game = loadDailyGame(window.localStorage, active);
     if (!game) throw new Error('The active daily game is unavailable.');
     dailyDate = active;
     dailySnapshot = JSON.stringify(game);
   } else game = loadGame(window.localStorage);
   if (game) {
-    if (!dailyDate) {
+    if (!dailyDate && !puzzle) {
       difficulty = game.difficulty;
       rowSizes = [...game.initialRows];
       rule = game.rule;

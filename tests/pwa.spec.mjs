@@ -60,3 +60,24 @@ test('daily challenge restores after an offline reload', async ({ page, context 
   await expect(page.locator('#daily-label')).toHaveText(date);
   await expect(page.locator('#hint')).toBeHidden();
 });
+
+test('puzzle game restores after an offline reload', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.locator('[data-action="puzzles"]').click();
+  await page.locator('[data-level="1"]').click();
+  await expect(page.locator('#board-screen')).toBeVisible();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#board-screen')).toBeVisible();
+  await expect(page.locator('#puzzle-label')).toContainText('1');
+  await expect(page.locator('#hint')).toBeVisible();
+  await page.getByRole('button', { name: 'Row 1, stick 1' }).click();
+  await page.getByRole('button', { name: 'Remove selected sticks and end turn' }).click();
+  await expect(page.locator('#result')).toBeVisible();
+  await page.reload();
+  await expect(page.locator('#result')).toBeVisible();
+  await expect(page.locator('#undo')).toBeHidden();
+});
