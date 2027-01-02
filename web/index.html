@@ -28,6 +28,7 @@
         <p data-i18n="chooseOpponent">Choose your opponent to get started.</p>
       </div>
       <div class="menu-actions">
+        <button type="button" class="primary-button" data-action="daily" id="daily-action"></button>
         <button type="button" class="primary-button" data-action="one" data-i18n="onePlayer">1 Player</button>
         <button type="button" class="primary-button" data-action="two" data-i18n="twoPlayer">2 Player</button>
       </div>
@@ -48,6 +49,12 @@
       </div>
       <section class="scoreboard" aria-label="Statistics" data-i18n-aria-label="statistics">
         <h2 data-i18n="statistics">Statistics</h2>
+        <section class="statistics-mode" aria-label="Daily Challenge" data-i18n-aria-label="dailyChallenge">
+          <h3 data-i18n="dailyChallenge">Daily Challenge</h3>
+          <p id="daily-score" class="streak"></p>
+          <p data-i18n="dailyStreakRules">Streaks count consecutive local calendar days with wins. A loss or missed day resets the streak.</p>
+          <button class="small-button" type="button" data-action="reset-daily" data-i18n="resetDaily">Reset daily statistics</button>
+        </section>
         <section class="statistics-mode" aria-label="1 Player" data-i18n-aria-label="onePlayer">
           <h3 data-i18n="onePlayer">1 Player</h3>
           <p id="score-one" class="streak"></p>
@@ -131,6 +138,7 @@
 
     <section id="board-screen" class="screen board-screen" aria-label="Game board" data-i18n-aria-label="boardScreen" tabindex="-1" hidden>
       <div class="turn-status" role="status" aria-atomic="true">
+        <p id="daily-label"></p>
         <h2 id="turn"></h2>
         <p id="game-feedback" class="game-feedback"></p>
       </div>

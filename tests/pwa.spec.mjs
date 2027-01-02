@@ -28,6 +28,7 @@ test('offline reload uses the app shell and removes obsolete caches', async ({ p
   await page.evaluate(async () => {
     await caches.open(`nim-shell:${new URL('.', location.href).href}:obsolete`);
   });
+
   await page.unroute('**/');
   await page.reload();
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -43,4 +44,19 @@ test('offline reload uses the app shell and removes obsolete caches', async ({ p
   await page.getByRole('button', { name: '2 Player' }).click();
   await page.getByRole('button', { name: 'Start game' }).click();
   await expect(page.getByRole('region', { name: 'Game board' })).toBeVisible();
+});
+
+test('daily challenge restores after an offline reload', async ({ page, context }) => {
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+  await page.getByRole('button', { name: 'Play Daily Challenge' }).click();
+  await expect(page.locator('#board-screen')).toBeVisible();
+  const date = await page.locator('#daily-label').textContent();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('#board-screen')).toBeVisible();
+  await expect(page.locator('#daily-label')).toHaveText(date);
+  await expect(page.locator('#hint')).toBeHidden();
 });

@@ -3,6 +3,31 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+test('desktop daily challenge persists across restarts without hints', async () => {
+  const profile = await mkdtemp(join(tmpdir(), 'nim-daily-desktop-'));
+  const executablePath = process.env.NIM_ELECTRON_EXECUTABLE;
+  const launch = () => electron.launch({
+    ...(executablePath ? { executablePath } : {}),
+    args: ['--no-sandbox', `--user-data-dir=${profile}`, ...(executablePath ? [] : ['desktop/main.cjs'])]
+  });
+  let app;
+  try {
+    app = await launch();
+    let page = await app.firstWindow();
+    await page.getByRole('button', { name: 'Play Daily Challenge' }).click();
+    await expect(page.locator('#board-screen')).toBeVisible();
+    const date = await page.locator('#daily-label').textContent();
+    await app.close();
+    app = await launch();
+    page = await app.firstWindow();
+    await expect(page.locator('#daily-label')).toHaveText(date);
+    await expect(page.locator('#hint')).toBeHidden();
+  } finally {
+    if (app) await app.close().catch(() => {});
+    await rm(profile, { recursive: true, force: true });
+  }
+});
+
 test('desktop app plays offline and restores a game after restart', async () => {
   const profile = await mkdtemp(join(tmpdir(), 'nim-desktop-'));
   const executablePath = process.env.NIM_ELECTRON_EXECUTABLE;
