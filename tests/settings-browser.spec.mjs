@@ -115,15 +115,23 @@ test('Christmas scene switches with the theme and leaves gameplay accessible', a
   expect(hat.content).not.toBe('none');
   expect(hat.transform).toContain('matrix(');
   expect(hat.brimCoversM).toBe(true);
-  const tracks = await page.evaluate(async () => {
+  const wildlife = await page.evaluate(async () => {
     const svg = new DOMParser().parseFromString(await (await fetch('./winter-scene.svg')).text(), 'image/svg+xml');
     return {
       birdPairs: svg.querySelectorAll('use[href="#bird-pair"]').length,
-      deerSteps: svg.querySelectorAll('use[href="#deer-track"]').length,
-      hasSquirrelTracks: Boolean(svg.querySelector('#squirrel-track'))
+      feetPerBirdPair: svg.querySelectorAll('#bird-pair use[href="#bird-foot"]').length,
+      rabbitBounds: svg.querySelectorAll('use[href="#rabbit-bound"]').length,
+      hindPrints: svg.querySelectorAll('#rabbit-bound .hind-print').length,
+      frontPrints: svg.querySelectorAll('#rabbit-bound .front-print').length,
+      hasDeerTracks: Boolean(svg.querySelector('#deer-track, use[href="#deer-track"]')),
+      hasRabbit: Boolean(svg.querySelector('#rabbit')),
+      hasSquirrel: Boolean(svg.querySelector('#squirrel'))
     };
   });
-  expect(tracks).toEqual({ birdPairs: 5, deerSteps: 7, hasSquirrelTracks: false });
+  expect(wildlife).toEqual({
+    birdPairs: 5, feetPerBirdPair: 2, rabbitBounds: 6, hindPrints: 2, frontPrints: 2,
+    hasDeerTracks: false, hasRabbit: true, hasSquirrel: true
+  });
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   const primary = page.getByRole('button', { name: '2 Player' });
   await expect(primary).toHaveCSS('background-image', /rgb\(36, 91, 156\)/);
